@@ -1,0 +1,19 @@
+import {createClient} from '@supabase/supabase-js'
+const {VITE_SUPABASE_URL:url,VITE_SUPABASE_ANON_KEY:key}=import.meta.env
+export const sb=url&&key?createClient(url,key):null
+export const DAYS=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu']
+export const CATS={Spiritual:'🕌',Kesehatan:'💪',Intelektual:'📚','AI & Teknologi':'🤖',Finansial:'📈',Kerja:'💼',Rutinitas:'🏠'}
+export const TARGETS=['Ibadah malam, Subuh, dzikir & Al-Qur’an','Meditasi / latihan pernapasan','Olahraga sesuai jadwal','Membaca buku & mencatat ide','Belajar bahasa Inggris','Belajar bahasa Mandarin','Belajar AI/teknologi/saham/kripto','Evaluasi singkat sebelum tidur']
+export const ROTATION=[['AI Dasar & Prompting','AI & Teknologi'],['Saham & Investasi','Finansial'],['AI & Produktivitas','AI & Teknologi'],['Kripto & Blockchain','Finansial'],['Teknologi & Coding','AI & Teknologi'],['Saham & Kripto: risiko','Finansial'],['Evaluasi Mingguan','Intelektual']]
+export const SPORT=['Kekuatan seluruh tubuh','Kardio ringan & fleksibilitas','Kelincahan & kecepatan','Kekuatan & Farmer Carry','Pemulihan aktif & mobilitas','Jalan cepat / lari ringan','Istirahat']
+export const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+export const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x}
+export const dayIdx=d=>(d.getDay()+6)%7
+export const monday=d=>add(d,-dayIdx(d))
+export const weekOf=(d,anchor)=>{const n=Math.round((monday(d)-monday(new Date(anchor+'T00:00')))/6048e5);return Math.abs(n%2)+1}
+export const forDay=(acts,d,anchor)=>acts.filter(a=>a.week===weekOf(d,anchor)&&(a.day===null||a.day===dayIdx(d))).sort((a,b)=>a.start_time.localeCompare(b.start_time))
+const parse=(s,cat)=>s.split(';').map(x=>{const [t,title,c]=x.split('|');const [start_time,end_time]=t.split('-');return{start_time,end_time,title,category:c||cat}})
+const pagi=parse('03:00-03:10|Bangun, minum air, persiapan;03:10-03:45|Salat Tahajud|Spiritual;03:45-04:00|Dzikir dan doa|Spiritual;04:00-04:30|Menunggu Subuh|Spiritual;04:30-05:15|Salat Subuh & membaca Al-Qur’an|Spiritual;05:15-05:30|Meditasi & pernapasan|Kesehatan;05:30-06:15|Olahraga|Kesehatan;06:15-06:40|Mandi & sarapan;06:40-07:00|Membaca buku|Intelektual;07:00-07:20|Bahasa Inggris|Intelektual;07:20-07:40|Bahasa Mandarin|Intelektual;07:40-07:45|Persiapan akhir','Rutinitas')
+const w1=parse('07:45-08:00|Perjalanan ke kerja;08:00-11:00|Bekerja|Kerja;11:00-11:15|Perjalanan pulang;11:15-11:40|Bersih-bersih;11:40-12:10|Salat Zuhur|Spiritual;12:10-12:40|Makan siang;12:40-13:40|Tidur siang|Kesehatan;13:40-14:20|Belajar sesuai rotasi|AI & Teknologi;14:20-14:45|Istirahat;14:45-15:00|Persiapan kerja;15:00-15:15|Perjalanan ke kerja;15:15-16:00|Waktu cadangan;16:00-22:00|Bekerja|Kerja;22:00-22:15|Perjalanan pulang;22:15-22:35|Bersih-bersih;22:35-23:00|Waktu tenang;23:00-03:00|Tidur|Kesehatan','Rutinitas')
+const w2=parse('07:45-08:30|Persiapan & cadangan;08:30-09:00|Perjalanan kerja;09:00-13:00|Bekerja (jeda Zuhur)|Kerja;13:00-13:30|Makan siang;13:30-14:30|Tidur siang|Kesehatan;14:30-15:00|Persiapan kerja;15:00-20:00|Bekerja|Kerja;20:00-20:15|Perjalanan pulang;20:15-20:45|Makan & bersih-bersih;20:45-21:15|Salat Isya & ibadah|Spiritual;21:15-21:30|Evaluasi harian;21:30-22:00|Belajar sesuai rotasi|AI & Teknologi;22:00-22:30|Waktu tenang;22:30-23:00|Persiapan tidur;23:00-03:00|Tidur|Kesehatan','Rutinitas')
+export const SEED=[[1,w1],[2,w2]].flatMap(([week,w])=>[...pagi,...w].map(a=>({...a,week,day:null})))
