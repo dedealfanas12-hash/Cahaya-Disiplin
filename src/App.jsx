@@ -13,7 +13,7 @@ const keep=(u,w)=>{try{localStorage.setItem('week_'+u,w)}catch{}}
 
 export default function App(){
  const [user,setUser]=useState(),[data,setData]=useState({}),[page,setPage]=useState('Beranda'),[cat,setCat]=useState('Spiritual'),[err,setErr]=useState('')
- const boot=useRef(0),fill=useRef(0)
+ const boot=useRef(0),fill=useRef(0),[inst,setInst]=useState(null)
  useEffect(()=>ok?onAuthStateChanged(auth,u=>{setUser(u);if(!u){setData({});boot.current=fill.current=0}}):undefined,[])
  useEffect(()=>{
   if(!user)return
@@ -40,6 +40,7 @@ export default function App(){
   for(const[k,l]of Object.entries(m)){const t=tally(k,l),o=data.days[k];if(n<400&&(!o||o.total!==t.total||o.targets!==t.targets)){b.set(doc(fs,'users',user.uid,'days',k),t);n++}}
   if(n)b.commit().catch(()=>{})
  },[user,data.checks,data.days])
+ useEffect(()=>{const f=e=>{e.preventDefault();setInst(e)},g=()=>setInst(null);addEventListener('beforeinstallprompt',f);addEventListener('appinstalled',g);return()=>{removeEventListener('beforeinstallprompt',f);removeEventListener('appinstalled',g)}},[])
  if(!ok)return <p className="p-8">Isi file .env (lihat README), lalu jalankan ulang.</p>
  if(user===undefined)return <p className="p-8">Memuat…</p>
  if(!user)return <Auth/>
@@ -59,7 +60,7 @@ export default function App(){
  const p={db,run,api,toggle,setPage,cat,setCat}
  const Page={Beranda:Home,Jadwal:Schedule,Modul:Modules,Evaluasi:Review}[page]
  return <div className="mx-auto max-w-5xl p-4 pb-24">
-  <header className="mb-4 flex items-center justify-between"><b className="text-lg text-blue-400">◆ Life Planner</b><button className="tab" onClick={()=>signOut(auth)}>Keluar</button></header>
+  <header className="mb-4 flex items-center justify-between"><b className="text-lg text-blue-400">◆ Life Planner</b><span className="flex gap-2">{inst&&<button className="btn !py-1" onClick={()=>{inst.prompt();setInst(null)}}>Pasang aplikasi</button>}<button className="tab" onClick={()=>signOut(auth)}>Keluar</button></span></header>
   <nav className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-blue-900/50 bg-[#080e1e] p-2 md:static md:mb-4 md:justify-start md:gap-2 md:border-0 md:bg-transparent">{['Beranda','Jadwal','Modul','Evaluasi'].map(n=><button key={n} onClick={()=>setPage(n)} className={page===n?'btn':'tab'}>{n}</button>)}</nav>
   {err&&<p className="card mb-3 text-red-300">{err}</p>}
   <Suspense fallback={<p className="p-4">Memuat…</p>}><Page {...p}/></Suspense>
