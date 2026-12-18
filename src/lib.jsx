@@ -1,6 +1,3 @@
-import {createClient} from '@supabase/supabase-js'
-const {VITE_SUPABASE_URL:url,VITE_SUPABASE_ANON_KEY:key}=import.meta.env
-export const sb=url&&key?createClient(url,key):null
 export const DAYS=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu']
 export const CATS={Spiritual:'🕌',Kesehatan:'💪',Intelektual:'📚','AI & Teknologi':'🤖',Finansial:'📈',Kerja:'💼',Rutinitas:'🏠'}
 export const TARGETS=['Ibadah malam, Subuh, dzikir & Al-Qur’an','Meditasi / latihan pernapasan','Olahraga sesuai jadwal','Membaca buku & mencatat ide','Belajar bahasa Inggris','Belajar bahasa Mandarin','Belajar AI/teknologi/saham/kripto','Evaluasi singkat sebelum tidur']

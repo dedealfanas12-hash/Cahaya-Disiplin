@@ -1,28 +1,26 @@
-# Life Planner – Two Week Schedule
+# Life Planner – Two Week Schedule (Firebase)
 
-## A. Supabase
-1. Buat akun dan project di https://supabase.com.
-2. Buka **SQL Editor**, tempel isi `supabase/schema.sql`, klik **Run** (cukup sekali).
-3. Salin **Project URL** dan **anon public key** (Project Settings → API). Jangan pernah memakai `service_role` key.
+## A. Siapkan Firebase (https://console.firebase.google.com)
+1. **Create a project** (Google Analytics boleh dimatikan).
+2. Halaman utama project → ikon web **</>** → beri nama → **Register app**. Salin nilai `apiKey`, `authDomain`, `projectId`, `appId` dari kode yang tampil.
+3. **Build → Authentication → Get started → Email/Password → Enable → Save**.
+4. **Build → Firestore Database → Create database** → pilih lokasi (mis. `asia-southeast2` Jakarta) → mulai dengan **production mode**.
+5. Tab **Rules** di Firestore: hapus isinya, tempel isi file `firestore.rules`, klik **Publish**. Ini yang membuat data tiap akun hanya bisa dibaca pemiliknya.
 
 ## B. Jalankan di komputer
-1. Pasang Node.js 20 LTS dari https://nodejs.org.
-2. Ekstrak ZIP, buka terminal di folder `planner`.
-3. Salin `.env.example` menjadi `.env`, isi URL dan key.
-4. `npm install` lalu `npm run dev`. Buka alamat yang muncul.
-5. Daftar akun, konfirmasi email, masuk, lalu klik **Isi jadwal dari dokumen saya**.
+1. Pasang Node.js 20 LTS (https://nodejs.org). Ekstrak ZIP, buka terminal di folder `planner`.
+2. Salin `.env.example` menjadi `.env`, isi 4 nilainya.
+3. `npm install` lalu `npm run dev`, buka alamat yang muncul.
+4. Daftar akun, masuk, klik **Isi jadwal dari dokumen saya**.
 
 ## C. Online (GitHub Pages)
-1. Buat repository, unggah semua isi folder (termasuk `.github`, tanpa `.env`) ke branch `main`. Cara termudah: GitHub Desktop.
-2. Settings → Secrets and variables → Actions: tambahkan `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY`.
-3. Settings → Pages → Source: **GitHub Actions**.
-4. Tab Actions → jalankan ulang workflow bila perlu.
-5. Di Supabase: Authentication → URL Configuration, isi Site URL dan Redirect URL dengan alamat GitHub Pages Anda.
-
-## Uji setelah pasang
-Tambah, edit, hapus kegiatan; centang; muat ulang; masuk dari HP dan pastikan datanya sama.
+1. Unggah semua isi folder (termasuk `.github`, **tanpa** `.env`) ke branch `main`.
+2. GitHub: Settings → Secrets and variables → Actions → **Secrets**. Tambahkan empat secret: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`. Secret Supabase lama boleh dihapus.
+3. Settings → Pages → Source: **GitHub Actions**. Lalu Actions → **Re-run all jobs**.
+4. **Penting:** Firebase → Authentication → Settings → **Authorized domains** → Add domain: `usernamegithub.github.io` (tanpa https dan tanpa nama repo). Tanpa ini login gagal di situs online.
 
 ## Catatan
-- Minggu 1/2 berganti otomatis tiap Senin. Atur di Jadwal → "Jadikan minggu berjalan".
-- Waktu Subuh dan salat lain mengikuti adzan; jam di aplikasi perkiraan, silakan edit.
-- Perlu koneksi internet. Data dari perangkat lain dimuat saat jendela aplikasi kembali dibuka.
+- Nilai `apiKey` Firebase bukan rahasia; keamanan data dijaga oleh Rules di langkah A5.
+- Data tersimpan di cloud dan tersinkron antar perangkat secara langsung.
+- Tidak ada verifikasi email dan tidak ada fitur lupa password. Catat password Anda.
+- Minggu 1/2 berganti otomatis tiap Senin; atur di Jadwal → "Jadikan minggu berjalan".
