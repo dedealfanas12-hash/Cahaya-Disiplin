@@ -1,29 +1,45 @@
-import {useEffect,useState,lazy,Suspense} from 'react'
+import {useEffect,useRef,useState,lazy,Suspense} from 'react'
 import {onAuthStateChanged,signOut} from 'firebase/auth'
-import {collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,addDoc,writeBatch,query,where} from 'firebase/firestore'
+import {collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,addDoc,writeBatch,getDocs,query,where} from 'firebase/firestore'
 import {auth,fs,ok} from './firebase'
-import {iso,add,monday,SEED} from './lib'
+import {iso,add,SEED,weekOf,tally} from './lib'
 import Auth from './pages/Auth'
 import Home from './pages/Home'
 const Schedule=lazy(()=>import('./pages/Schedule'))
 const Modules=lazy(()=>import('./pages/Modules'))
 const Review=lazy(()=>import('./pages/Review'))
-const cached=u=>{try{return localStorage.getItem('anchor_'+u)}catch{return null}}
-const keep=(u,a)=>{try{localStorage.setItem('anchor_'+u,a)}catch{}}
+const cached=u=>{try{return +localStorage.getItem('week_'+u)||null}catch{return null}}
+const keep=(u,w)=>{try{localStorage.setItem('week_'+u,w)}catch{}}
 
 export default function App(){
  const [user,setUser]=useState(),[data,setData]=useState({}),[page,setPage]=useState('Beranda'),[cat,setCat]=useState('Spiritual'),[err,setErr]=useState('')
- useEffect(()=>ok?onAuthStateChanged(auth,u=>{setUser(u);if(!u)setData({})}):undefined,[])
+ const boot=useRef(0),fill=useRef(0)
+ useEffect(()=>ok?onAuthStateChanged(auth,u=>{setUser(u);if(!u){setData({});boot.current=fill.current=0}}):undefined,[])
  useEffect(()=>{
   if(!user)return
-  const base=['users',user.uid],err2=e=>setErr(e.message)
-  const watch=(name,key,sort,q)=>onSnapshot(q||collection(fs,...base,name),s=>setData(d=>({...d,[key]:s.docs.map(x=>({id:x.id,...x.data()})).sort(sort)})),err2)
+  const base=['users',user.uid],bad=e=>setErr(e.message)
+  const watch=(name,key,sort,q)=>onSnapshot(q||collection(fs,...base,name),s=>setData(d=>({...d,[key]:s.docs.map(x=>({id:x.id,...x.data()})).sort(sort)})),bad)
   const off=[watch('activities','activities',(a,b)=>a.start_time.localeCompare(b.start_time)),
    watch('checks','checks',(a,b)=>a.date.localeCompare(b.date),query(collection(fs,...base,'checks'),where('date','>=',iso(add(new Date(),-120))))),
    watch('notes','notes',(a,b)=>b.createdAt-a.createdAt),
-   onSnapshot(doc(fs,...base,'settings','main'),s=>s.exists()?(keep(user.uid,s.data().anchor),setData(d=>({...d,anchor:s.data().anchor}))):(!s.metadata.fromCache&&setDoc(s.ref,{anchor:iso(monday(new Date()))})),err2)]
+   onSnapshot(collection(fs,...base,'days'),s=>setData(d=>({...d,days:Object.fromEntries(s.docs.map(x=>[x.id,x.data()]))})),bad),
+   onSnapshot(doc(fs,...base,'settings','main'),s=>{
+    const v=s.data()||{},w=v.week||(v.anchor?weekOf(new Date(),v.anchor):1)
+    keep(user.uid,w);setData(d=>({...d,week:w}))
+    if(s.metadata.fromCache)return
+    if(!v.week)setDoc(s.ref,{week:w},{merge:true})
+    if(!v.seeded&&!boot.current){boot.current=1
+     getDocs(collection(fs,...base,'activities')).then(r=>{const b=writeBatch(fs);if(r.empty)SEED.forEach((a,i)=>b.set(doc(fs,...base,'activities','seed'+i),a));b.set(s.ref,{seeded:true},{merge:true});return b.commit()}).catch(e=>{boot.current=0;bad(e)})}
+   },bad)]
   return()=>off.forEach(f=>f())
  },[user])
+ useEffect(()=>{
+  if(!user||!data.checks||!data.days||fill.current)return;fill.current=1
+  const m={};data.checks.forEach(c=>(m[c.date]??=[]).push(c))
+  const b=writeBatch(fs);let n=0
+  for(const[k,l]of Object.entries(m)){const t=tally(k,l),o=data.days[k];if(n<400&&(!o||o.total!==t.total||o.targets!==t.targets)){b.set(doc(fs,'users',user.uid,'days',k),t);n++}}
+  if(n)b.commit().catch(()=>{})
+ },[user,data.checks,data.days])
  if(!ok)return <p className="p-8">Isi file .env (lihat README), lalu jalankan ulang.</p>
  if(user===undefined)return <p className="p-8">Memuat…</p>
  if(!user)return <Auth/>
@@ -32,13 +48,15 @@ export default function App(){
  const api={
   saveAct:(id,row)=>id?updateDoc(ref('activities',id),row):addDoc(col('activities'),row),
   delAct:id=>deleteDoc(ref('activities',id)),
-  setAnchor:anchor=>setDoc(ref('settings','main'),{anchor}),
+  setWeek:w=>setDoc(ref('settings','main'),{week:w},{merge:true}),
   addNote:n=>addDoc(col('notes'),{...n,createdAt:Date.now()}),
-  delNote:id=>deleteDoc(ref('notes',id)),
-  seed:()=>{const b=writeBatch(fs);SEED.forEach(a=>b.set(doc(col('activities')),a));return b.commit()}}
- const db={activities:data.activities||[],checks:data.checks||[],notes:data.notes||[],anchor:data.anchor||cached(user.uid)||iso(monday(new Date())),loading:!data.activities}
- const toggle=(date,item,title,category)=>{const id=date+'_'+item;return run(()=>db.checks.some(c=>c.id===id)?deleteDoc(ref('checks',id)):setDoc(ref('checks',id),{date,item,title,category}))}
- const p={db,run,api,toggle,setPage,cat,setCat,seed:()=>run(api.seed)}
+  delNote:id=>deleteDoc(ref('notes',id))}
+ const db={activities:data.activities||[],checks:data.checks||[],notes:data.notes||[],days:data.days||{},week:data.week||cached(user.uid)||1,loading:!data.activities}
+ const toggle=(date,item,title,category)=>{
+  const id=date+'_'+item,has=db.checks.some(c=>c.id===id)
+  const list=db.checks.filter(c=>c.date===date&&c.id!==id).concat(has?[]:[{category}])
+  return run(()=>{const b=writeBatch(fs);has?b.delete(ref('checks',id)):b.set(ref('checks',id),{date,item,title,category});b.set(ref('days',date),tally(date,list));return b.commit()})}
+ const p={db,run,api,toggle,setPage,cat,setCat}
  const Page={Beranda:Home,Jadwal:Schedule,Modul:Modules,Evaluasi:Review}[page]
  return <div className="mx-auto max-w-5xl p-4 pb-24">
   <header className="mb-4 flex items-center justify-between"><b className="text-lg text-blue-400">◆ Life Planner</b><button className="tab" onClick={()=>signOut(auth)}>Keluar</button></header>
