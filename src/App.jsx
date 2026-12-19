@@ -2,7 +2,7 @@ import {useEffect,useRef,useState,lazy,Suspense} from 'react'
 import {onAuthStateChanged,signOut} from 'firebase/auth'
 import {collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,addDoc,writeBatch,getDocs,query,where} from 'firebase/firestore'
 import {auth,fs,ok} from './firebase'
-import {iso,add,SEED,weekOf,tally} from './lib'
+import {iso,add,SEED,weekOf,tally,itemsOf,TCATS,TLABEL} from './lib'
 import Auth from './pages/Auth'
 import Home from './pages/Home'
 const Schedule=lazy(()=>import('./pages/Schedule'))
@@ -37,7 +37,7 @@ export default function App(){
   if(!user||!data.checks||!data.days||fill.current)return;fill.current=1
   const m={};data.checks.forEach(c=>(m[c.date]??=[]).push(c))
   const b=writeBatch(fs);let n=0
-  for(const[k,l]of Object.entries(m)){const t=tally(k,l),o=data.days[k];if(n<400&&(!o||o.total!==t.total||o.targets!==t.targets)){b.set(doc(fs,'users',user.uid,'days',k),t);n++}}
+  for(const[k,l]of Object.entries(m)){const o=data.days[k],t=tally(k,l,o?.goal);if(n<400&&(!o||o.total!==t.total||o.targets!==t.targets)){b.set(doc(fs,'users',user.uid,'days',k),t);n++}}
   if(n)b.commit().catch(()=>{})
  },[user,data.checks,data.days])
  useEffect(()=>{const f=e=>{e.preventDefault();setInst(e)},g=()=>setInst(null);addEventListener('beforeinstallprompt',f);addEventListener('appinstalled',g);return()=>{removeEventListener('beforeinstallprompt',f);removeEventListener('appinstalled',g)}},[])
@@ -51,12 +51,17 @@ export default function App(){
   delAct:id=>deleteDoc(ref('activities',id)),
   setWeek:w=>setDoc(ref('settings','main'),{week:w},{merge:true}),
   addNote:n=>addDoc(col('notes'),{...n,createdAt:Date.now()}),
-  delNote:id=>deleteDoc(ref('notes',id))}
+  delNote:id=>deleteDoc(ref('notes',id)),
+  saveNote:(date,cat,text)=>{const r=ref('notes',date+'_'+cat);return text.trim()?setDoc(r,{date,cat,type:'Belajar · '+TLABEL[cat],content:text,createdAt:Date.now()}):deleteDoc(r)}}
  const db={activities:data.activities||[],checks:data.checks||[],notes:data.notes||[],days:data.days||{},week:data.week||cached(user.uid)||1,loading:!data.activities}
  const toggle=(date,item,title,category)=>{
   const id=date+'_'+item,has=db.checks.some(c=>c.id===id)
-  const list=db.checks.filter(c=>c.date===date&&c.id!==id).concat(has?[]:[{category}])
-  return run(()=>{const b=writeBatch(fs);has?b.delete(ref('checks',id)):b.set(ref('checks',id),{date,item,title,category});b.set(ref('days',date),tally(date,list));return b.commit()})}
+  const cur=db.checks.filter(c=>c.date===date&&c.id!==id&&c.category!=='Target').concat(has?[]:[{item,category}])
+  const its=itemsOf(db.activities,new Date(date+'T00:00'),db.week),dn=new Set(cur.map(c=>c.item))
+  const goal=TCATS.filter(c=>its.some(a=>a.tcat===c)),hit=goal.filter(c=>its.filter(a=>a.tcat===c).every(a=>dn.has(a.id)))
+  return run(()=>{const b=writeBatch(fs);has?b.delete(ref('checks',id)):b.set(ref('checks',id),{date,item,title,category})
+   TCATS.forEach(c=>{const t=date+'_T_'+c,e=db.checks.some(x=>x.id===t);if(hit.includes(c)&&!e)b.set(ref('checks',t),{date,item:'T_'+c,title:'Target '+TLABEL[c],category:'Target'});if(!hit.includes(c)&&e)b.delete(ref('checks',t))})
+   b.set(ref('days',date),tally(date,cur.concat(hit.map(()=>({category:'Target'}))),goal.length));return b.commit()})}
  const p={db,run,api,toggle,setPage,cat,setCat}
  const Page={Beranda:Home,Jadwal:Schedule,Modul:Modules,Evaluasi:Review}[page]
  return <div className="mx-auto max-w-5xl p-4 pb-24">
