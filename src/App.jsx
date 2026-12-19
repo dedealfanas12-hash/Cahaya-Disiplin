@@ -2,7 +2,7 @@ import {useEffect,useRef,useState,lazy,Suspense} from 'react'
 import {onAuthStateChanged,signOut} from 'firebase/auth'
 import {collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,addDoc,writeBatch,getDocs,query,where} from 'firebase/firestore'
 import {auth,fs,ok} from './firebase'
-import {iso,add,SEED,weekOf,tally,itemsOf,TCATS,TLABEL} from './lib'
+import {iso,add,SEED,weekOf,tally,itemsOf,TCATS,TLABEL,WORKOUT,dayIdx} from './lib'
 import Auth from './pages/Auth'
 import Home from './pages/Home'
 const Schedule=lazy(()=>import('./pages/Schedule'))
@@ -52,14 +52,18 @@ export default function App(){
   setWeek:w=>setDoc(ref('settings','main'),{week:w},{merge:true}),
   addNote:n=>addDoc(col('notes'),{...n,createdAt:Date.now()}),
   delNote:id=>deleteDoc(ref('notes',id)),
+  saveJournal:(date,a,L,x,y)=>{const r=ref('notes',date+'_j_'+a.id);return x.trim()||y.trim()?setDoc(r,{date,cat:'Intelektual',aid:a.id,type:'Jurnal · '+a.title,content:`${L[0]}: ${x}\n${L[1]}: ${y}`,a:x,b:y,createdAt:Date.now()}):deleteDoc(r)},
   saveNote:(date,cat,text)=>{const r=ref('notes',date+'_'+cat);return text.trim()?setDoc(r,{date,cat,type:'Belajar · '+TLABEL[cat],content:text,createdAt:Date.now()}):deleteDoc(r)}}
  const db={activities:data.activities||[],checks:data.checks||[],notes:data.notes||[],days:data.days||{},week:data.week||cached(user.uid)||1,loading:!data.activities}
  const toggle=(date,item,title,category)=>{
-  const id=date+'_'+item,has=db.checks.some(c=>c.id===id)
-  const cur=db.checks.filter(c=>c.date===date&&c.id!==id&&c.category!=='Target').concat(has?[]:[{item,category}])
-  const its=itemsOf(db.activities,new Date(date+'T00:00'),db.week),dn=new Set(cur.map(c=>c.item))
+  const id=date+'_'+item,has=db.checks.some(c=>c.id===id),D=new Date(date+'T00:00')
+  let cur=db.checks.filter(c=>c.date===date&&c.id!==id&&c.category!=='Target').concat(has?[]:[{item,category}])
+  const its=itemsOf(db.activities,D,db.week),sets=[],dels=[]
+  if(/^w\d_\d+$|^xo$/.test(item)){const di=dayIdx(D),d0=new Set(cur.map(c=>c.item)),wd=d0.has('xo')||WORKOUT[di].items.every((_,i)=>d0.has(`w${di}_${i}`))
+   its.filter(a=>/olahraga/i.test(a.raw)&&a.tcat==='Kesehatan').forEach(a=>{const e=cur.some(c=>c.item===a.id);if(wd&&!e){cur=cur.concat({item:a.id,category:'Kesehatan'});sets.push([date+'_'+a.id,{date,item:a.id,title:a.title,category:'Kesehatan'}])}if(!wd&&has&&e){cur=cur.filter(c=>c.item!==a.id);dels.push(date+'_'+a.id)}})}
+  const dn=new Set(cur.map(c=>c.item))
   const goal=TCATS.filter(c=>its.some(a=>a.tcat===c)),hit=goal.filter(c=>its.filter(a=>a.tcat===c).every(a=>dn.has(a.id)))
-  return run(()=>{const b=writeBatch(fs);has?b.delete(ref('checks',id)):b.set(ref('checks',id),{date,item,title,category})
+  return run(()=>{const b=writeBatch(fs);has?b.delete(ref('checks',id)):b.set(ref('checks',id),{date,item,title,category});sets.forEach(([k,v])=>b.set(ref('checks',k),v));dels.forEach(k=>b.delete(ref('checks',k)))
    TCATS.forEach(c=>{const t=date+'_T_'+c,e=db.checks.some(x=>x.id===t);if(hit.includes(c)&&!e)b.set(ref('checks',t),{date,item:'T_'+c,title:'Target '+TLABEL[c],category:'Target'});if(!hit.includes(c)&&e)b.delete(ref('checks',t))})
    b.set(ref('days',date),tally(date,cur.concat(hit.map(()=>({category:'Target'}))),goal.length));return b.commit()})}
  const p={db,run,api,toggle,setPage,cat,setCat}

@@ -28,5 +28,5 @@ export const TIPS=['Minum air sebelum, selama, dan setelah latihan','Gunakan pak
 export const tally=(date,l,goal)=>({date,goal:goal??8,total:l.length,targets:l.filter(c=>c.category==='Target').length,byCat:l.reduce((m,c)=>(m[c.category]=(m[c.category]||0)+1,m),{})})
 export const TCATS=['Spiritual','Kesehatan','Intelektual','AI & Teknologi','Finansial']
 export const TLABEL={Spiritual:'Spiritual',Kesehatan:'Kesehatan',Intelektual:'Membaca & Bahasa','AI & Teknologi':'AI & Teknologi',Finansial:'Finansial'}
-export const dayItems=(acts,d,w)=>forDay(acts,d,w).map(a=>/rotasi/i.test(a.title)?{...a,tcat:ROTATION[dayIdx(d)][1],title:'Belajar: '+ROTATION[dayIdx(d)][0]}:{...a,tcat:a.category})
+export const dayItems=(acts,d,w)=>forDay(acts,d,w).map(a=>/rotasi/i.test(a.title)?{...a,raw:a.title,tcat:ROTATION[dayIdx(d)][1],title:'Belajar: '+ROTATION[dayIdx(d)][0]}:{...a,raw:a.title,tcat:a.category})
 export const itemsOf=(a,d,w)=>dayItems(a,d,w).filter(x=>TCATS.includes(x.tcat))
