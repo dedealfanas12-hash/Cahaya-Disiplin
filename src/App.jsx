@@ -19,7 +19,7 @@ export default function App(){
   if(!user)return
   const base=['users',user.uid],bad=e=>setErr(e.message)
   const watch=(name,key,sort,q)=>onSnapshot(q||collection(fs,...base,name),s=>setData(d=>({...d,[key]:s.docs.map(x=>({id:x.id,...x.data()})).sort(sort)})),bad)
-  const off=[watch('activities','activities',(a,b)=>a.start_time.localeCompare(b.start_time)),
+  const off=[watch('activities','activities',(a,b)=>(a.start_time||'99').localeCompare(b.start_time||'99')),
    watch('checks','checks',(a,b)=>a.date.localeCompare(b.date),query(collection(fs,...base,'checks'),where('date','>=',iso(add(new Date(),-120))))),
    watch('notes','notes',(a,b)=>b.createdAt-a.createdAt),
    onSnapshot(collection(fs,...base,'days'),s=>setData(d=>({...d,days:Object.fromEntries(s.docs.map(x=>[x.id,x.data()]))})),bad),

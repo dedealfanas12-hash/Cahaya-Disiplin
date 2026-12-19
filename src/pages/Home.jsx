@@ -1,4 +1,4 @@
-import {CATS,TCATS,TLABEL,ROTATION,SPORT,iso,dayIdx,dayItems} from '../lib'
+import {tm,CATS,TCATS,TLABEL,ROTATION,SPORT,iso,dayIdx,dayItems} from '../lib'
 import {Bar,Check} from './ui'
 export default function Home({db,run,api,toggle,setPage,setCat}){
  const now=new Date(),date=iso(now),today=dayItems(db.activities,now,db.week),done=new Set(db.checks.filter(c=>c.date===date).map(c=>c.item))
@@ -12,6 +12,6 @@ export default function Home({db,run,api,toggle,setPage,setCat}){
   <section className="card"><h2 className="font-bold">Target harian</h2><p className="mb-2 text-xs text-slate-400">Tercentang otomatis saat semua kegiatan kategorinya selesai. Ketuk untuk membuka.</p>
    {goal.map(c=>{const[n,m]=stat(c);return <Check key={c} on={n===m} onClick={()=>{setCat(c);setPage('Modul')}}>{CATS[c]} {TLABEL[c]} <span className="text-xs text-slate-500">{n}/{m}</span></Check>})}</section>
   <section className="card"><h2 className="font-bold">Jadwal hari ini</h2>{!today.length&&<p className="mt-2 text-sm text-slate-500">{db.loading?'Memuat jadwal…':'Belum ada kegiatan. Tambahkan lewat menu Jadwal.'}</p>}
-   {today.map(a=><Check key={a.id} on={done.has(a.id)} onClick={()=>toggle(date,a.id,a.title,a.tcat)}><b className="text-blue-300">{a.start_time}–{a.end_time}</b> {CATS[a.tcat]} {a.title}</Check>)}</section>
+   {today.map(a=><Check key={a.id} on={done.has(a.id)} onClick={()=>toggle(date,a.id,a.title,a.tcat)}><b className="text-blue-300">{tm(a)}</b> {CATS[a.tcat]} {a.title}</Check>)}</section>
  </div>
 }
