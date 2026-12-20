@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,lazy,Suspense} from 'react'
 import {onAuthStateChanged,signOut} from 'firebase/auth'
-import {collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,addDoc,writeBatch,getDocs,query,where} from 'firebase/firestore'
+import {collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,addDoc,writeBatch,getDocs,query,where,enableNetwork,disableNetwork} from 'firebase/firestore'
 import {auth,fs,ok} from './firebase'
 import {iso,add,SEED,weekOf,tally,itemsOf,TCATS,TLABEL,WORKOUT,dayIdx} from './lib'
 import Auth from './pages/Auth'
@@ -23,9 +23,9 @@ export default function App(){
    watch('checks','checks',(a,b)=>a.date.localeCompare(b.date),query(collection(fs,...base,'checks'),where('date','>=',iso(add(new Date(),-120))))),
    watch('notes','notes',(a,b)=>b.createdAt-a.createdAt),
    onSnapshot(collection(fs,...base,'days'),s=>setData(d=>({...d,days:Object.fromEntries(s.docs.map(x=>[x.id,x.data()]))})),bad),
-   onSnapshot(doc(fs,...base,'settings','main'),s=>{
+   onSnapshot(doc(fs,...base,'settings','main'),{includeMetadataChanges:true},s=>{
     const v=s.data()||{},w=v.week||(v.anchor?weekOf(new Date(),v.anchor):1)
-    keep(user.uid,w);setData(d=>({...d,week:w}))
+    keep(user.uid,w);setData(d=>({...d,week:w,weeks:v.weeks||2,synced:!s.metadata.fromCache}))
     if(s.metadata.fromCache)return
     if(!v.week)setDoc(s.ref,{week:w},{merge:true})
     if(!v.seeded&&!boot.current){boot.current=1
@@ -34,27 +34,31 @@ export default function App(){
   return()=>off.forEach(f=>f())
  },[user])
  useEffect(()=>{
-  if(!user||!data.checks||!data.days||fill.current)return;fill.current=1
+  if(!user||!data.checks||!data.days||!data.synced)return
   const m={};data.checks.forEach(c=>(m[c.date]??=[]).push(c))
   const b=writeBatch(fs);let n=0
   for(const[k,l]of Object.entries(m)){const o=data.days[k],t=tally(k,l,o?.goal);if(n<400&&(!o||o.total!==t.total||o.targets!==t.targets)){b.set(doc(fs,'users',user.uid,'days',k),t);n++}}
   if(n)b.commit().catch(()=>{})
- },[user,data.checks,data.days])
+ },[user,data.checks,data.days,data.synced])
  useEffect(()=>{const f=e=>{e.preventDefault();setInst(e)},g=()=>setInst(null);addEventListener('beforeinstallprompt',f);addEventListener('appinstalled',g);return()=>{removeEventListener('beforeinstallprompt',f);removeEventListener('appinstalled',g)}},[])
+ useEffect(()=>{if(!fs)return;const f=()=>{if(document.visibilityState==='visible')enableNetwork(fs).catch(()=>{})};document.addEventListener('visibilitychange',f);addEventListener('online',f);return()=>{document.removeEventListener('visibilitychange',f);removeEventListener('online',f)}},[])
  if(!ok)return <p className="p-8">Isi file .env (lihat README), lalu jalankan ulang.</p>
  if(user===undefined)return <p className="p-8">Memuat…</p>
  if(!user)return <Auth/>
  const col=n=>collection(fs,'users',user.uid,n),ref=(n,id)=>doc(fs,'users',user.uid,n,id)
  const run=async f=>{try{await f();setErr('');return true}catch(e){setErr(e.message);return false}}
+ const sync=async()=>{try{await disableNetwork(fs);await enableNetwork(fs)}catch{}}
  const api={
   saveAct:(id,row)=>id?updateDoc(ref('activities',id),row):addDoc(col('activities'),row),
   delAct:id=>deleteDoc(ref('activities',id)),
   setWeek:w=>setDoc(ref('settings','main'),{week:w},{merge:true}),
+  addWeek:(n,from)=>{const b=writeBatch(fs);b.set(ref('settings','main'),{weeks:n},{merge:true});if(from)db.activities.filter(a=>a.week===from).forEach(({id,...a})=>b.set(doc(col('activities')),{...a,week:n}));return b.commit()},
+  delWeek:n=>{const b=writeBatch(fs);db.activities.filter(a=>a.week===n).forEach(a=>b.delete(ref('activities',a.id)));b.set(ref('settings','main'),{weeks:n-1,...(db.week>=n?{week:1}:{})},{merge:true});return b.commit()},
   addNote:n=>addDoc(col('notes'),{...n,createdAt:Date.now()}),
   delNote:id=>deleteDoc(ref('notes',id)),
   saveJournal:(date,a,L,x,y)=>{const r=ref('notes',date+'_j_'+a.id);return x.trim()||y.trim()?setDoc(r,{date,cat:'Intelektual',aid:a.id,type:'Jurnal · '+a.title,content:`${L[0]}: ${x}\n${L[1]}: ${y}`,a:x,b:y,createdAt:Date.now()}):deleteDoc(r)},
   saveNote:(date,cat,text)=>{const r=ref('notes',date+'_'+cat);return text.trim()?setDoc(r,{date,cat,type:'Belajar · '+TLABEL[cat],content:text,createdAt:Date.now()}):deleteDoc(r)}}
- const db={activities:data.activities||[],checks:data.checks||[],notes:data.notes||[],days:data.days||{},week:data.week||cached(user.uid)||1,loading:!data.activities}
+ const db={activities:data.activities||[],checks:data.checks||[],notes:data.notes||[],days:data.days||{},week:data.week||cached(user.uid)||1,weeks:data.weeks||2,loading:!data.activities}
  const toggle=(date,item,title,category)=>{
   const id=date+'_'+item,has=db.checks.some(c=>c.id===id),D=new Date(date+'T00:00')
   let cur=db.checks.filter(c=>c.date===date&&c.id!==id&&c.category!=='Target').concat(has?[]:[{item,category}])
@@ -69,7 +73,7 @@ export default function App(){
  const p={db,run,api,toggle,setPage,cat,setCat}
  const Page={Beranda:Home,Jadwal:Schedule,Modul:Modules,Evaluasi:Review}[page]
  return <div className="mx-auto max-w-5xl p-4 pb-24">
-  <header className="mb-4 flex items-center justify-between"><b className="text-lg text-blue-400">◆ Life Planner</b><span className="flex gap-2">{inst&&<button className="btn !py-1" onClick={()=>{inst.prompt();setInst(null)}}>Pasang aplikasi</button>}<button className="tab" onClick={()=>signOut(auth)}>Keluar</button></span></header>
+  <header className="mb-4 flex items-center justify-between"><b className="text-lg text-blue-400">◆ Life Planner</b><span className="flex items-center gap-2"><button className="tab !px-2 text-xs" onClick={sync}>{data.synced?'● Tersinkron':'○ Menyambung…'} ↻</button>{inst&&<button className="btn !py-1" onClick={()=>{inst.prompt();setInst(null)}}>Pasang aplikasi</button>}<button className="tab" onClick={()=>signOut(auth)}>Keluar</button></span></header>
   <nav className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-blue-900/50 bg-[#080e1e] p-2 md:static md:mb-4 md:justify-start md:gap-2 md:border-0 md:bg-transparent">{['Beranda','Jadwal','Modul','Evaluasi'].map(n=><button key={n} onClick={()=>setPage(n)} className={page===n?'btn':'tab'}>{n}</button>)}</nav>
   {err&&<p className="card mb-3 text-red-300">{err}</p>}
   <Suspense fallback={<p className="p-4">Memuat…</p>}><Page {...p}/></Suspense>

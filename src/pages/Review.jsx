@@ -4,13 +4,13 @@ import {Bar} from './ui'
 const MON=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'],span=(a,b)=>{const r=[];for(let d=a;d<=b;d=add(d,1))r.push(d);return r}
 export default function Review({db,run,api}){
  const [type,setType]=useState('Refleksi'),[text,setText]=useState(''),[per,setPer]=useState('Minggu'),[off,setOff]=useState(0),[limit,setLimit]=useState(30)
- const now=new Date(),y=now.getFullYear(),T=d=>db.days[iso(d)]?.targets||0,G=d=>{const x=db.days[iso(d)];return x?x.goal??8:5}
+ const now=new Date(),y=now.getFullYear(),cut=iso(add(now,-110)),T=d=>{const k=iso(d);return k>=cut?db.checks.filter(c=>c.date===k&&c.category==='Target').length:db.days[k]?.targets||0},G=d=>{const x=db.days[iso(d)];return x?x.goal??8:5}
  const ws=add(monday(now),off*7),ms=new Date(y,now.getMonth()+off,1)
  const range=per==='Hari'?[add(now,off)]:per==='Minggu'?span(ws,add(ws,6)):per==='Bulan'?span(ms,new Date(ms.getFullYear(),ms.getMonth()+1,0)):span(new Date(y+off,0,1),new Date(y+off,11,31))
  const past=range.filter(d=>d<=now),tot=past.reduce((s,d)=>s+T(d),0),of=past.reduce((s,d)=>s+G(d),0),full=past.filter(d=>T(d)>=G(d)&&G(d)>0).length,act=past.filter(d=>T(d)>0).length
  const title=per==='Hari'?range[0].toLocaleDateString('id-ID',{dateStyle:'full'}):per==='Minggu'?`${iso(range[0])} s/d ${iso(range[6])}`:per==='Bulan'?`${MON[ms.getMonth()]} ${ms.getFullYear()}`:y+off
  const rows=per==='Hari'?[]:per==='Tahun'?MON.map((m,i)=>{const ds=past.filter(d=>d.getMonth()===i);return[m,ds.reduce((s,d)=>s+T(d),0),ds.reduce((s,d)=>s+G(d),0)]}):range.map(d=>[(per==='Minggu'?DAYS[(d.getDay()+6)%7]+' ':'')+d.getDate(),d<=now?T(d):0,G(d)])
- const cat=c=>past.reduce((s,d)=>s+(db.days[iso(d)]?.byCat?.[c]||0),0)
+ const cat=c=>past.reduce((s,d)=>s+(iso(d)>=cut?db.checks.filter(x=>x.date===iso(d)&&x.category===c).length:db.days[iso(d)]?.byCat?.[c]||0),0)
  let streak=0;for(let d=T(now)?now:add(now,-1);T(d)&&streak<3650;d=add(d,-1))streak++
  const dayChecks=per==='Hari'?db.checks.filter(c=>c.date===iso(range[0])):[]
  const save=async e=>{e.preventDefault();if(await run(()=>api.addNote({type,content:text,date:iso(now)})))setText('')}
