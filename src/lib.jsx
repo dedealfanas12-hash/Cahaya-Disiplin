@@ -25,7 +25,7 @@ export const WORKOUT=[
 {title:'Istirahat',note:'Manfaatkan hari ini untuk memulihkan energi.',items:W('Jalan santai (opsional)|ringan;Peregangan ringan|ringan;Aktivitas santai|bebas;Pemulihan tubuh|istirahat')}]
 export const PROGRAM=W('Hari 1–7|Adaptasi, 2 set latihan;Hari 8–14|Tambah 2–3 set jika siap;Hari 15–21|Tingkatkan repetisi;Hari 22–28|Pertahankan teknik & intensitas;Hari 29|Latihan ringan & evaluasi;Hari 30|Evaluasi hasil')
 export const TIPS=['Minum air sebelum, selama, dan setelah latihan','Gunakan pakaian yang nyaman','Fokus pada teknik, bukan kecepatan','Istirahat cukup (7–8 jam)']
-export const tally=(date,l,goal)=>({date,goal:goal??8,total:l.length,targets:l.filter(c=>c.category==='Target').length,byCat:l.reduce((m,c)=>(m[c.category]=(m[c.category]||0)+1,m),{})})
+export const tally=(date,l,goal,x)=>({date,goal:goal??8,...x,total:l.length,targets:l.filter(c=>c.category==='Target').length,byCat:l.reduce((m,c)=>(m[c.category]=(m[c.category]||0)+1,m),{})})
 export const TCATS=['Spiritual','Kesehatan','Intelektual','AI & Teknologi','Finansial']
 export const TLABEL={Spiritual:'Spiritual',Kesehatan:'Kesehatan',Intelektual:'Membaca & Bahasa','AI & Teknologi':'AI & Teknologi',Finansial:'Finansial'}
 export const dayItems=(acts,d,w)=>forDay(acts,d,w).map(a=>/rotasi/i.test(a.title)?{...a,raw:a.title,tcat:ROTATION[dayIdx(d)][1],title:'Belajar: '+ROTATION[dayIdx(d)][0]}:{...a,raw:a.title,tcat:a.category})

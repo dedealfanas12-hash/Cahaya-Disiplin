@@ -2,7 +2,7 @@ import {useEffect,useRef,useState,lazy,Suspense} from 'react'
 import {onAuthStateChanged,signOut} from 'firebase/auth'
 import {collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,addDoc,writeBatch,getDocs,query,where,enableNetwork,disableNetwork} from 'firebase/firestore'
 import {auth,fs,ok} from './firebase'
-import {iso,add,SEED,weekOf,tally,itemsOf,TCATS,TLABEL,WORKOUT,dayIdx} from './lib'
+import {iso,add,SEED,weekOf,tally,itemsOf,TCATS,TLABEL,WORKOUT,dayIdx,dayItems} from './lib'
 import Auth from './pages/Auth'
 import Home from './pages/Home'
 const Schedule=lazy(()=>import('./pages/Schedule'))
@@ -37,7 +37,7 @@ export default function App(){
   if(!user||!data.checks||!data.days||!data.synced)return
   const m={};data.checks.forEach(c=>(m[c.date]??=[]).push(c))
   const b=writeBatch(fs);let n=0
-  for(const[k,l]of Object.entries(m)){const o=data.days[k],t=tally(k,l,o?.goal);if(n<400&&(!o||o.total!==t.total||o.targets!==t.targets)){b.set(doc(fs,'users',user.uid,'days',k),t);n++}}
+  for(const[k,l]of Object.entries(m)){const o=data.days[k],t=tally(k,l,o?.goal);if(n<400&&(!o||o.total!==t.total||o.targets!==t.targets)){b.set(doc(fs,'users',user.uid,'days',k),t,{merge:true});n++}}
   if(n)b.commit().catch(()=>{})
  },[user,data.checks,data.days,data.synced])
  useEffect(()=>{const f=e=>{e.preventDefault();setInst(e)},g=()=>setInst(null);addEventListener('beforeinstallprompt',f);addEventListener('appinstalled',g);return()=>{removeEventListener('beforeinstallprompt',f);removeEventListener('appinstalled',g)}},[])
@@ -65,6 +65,7 @@ export default function App(){
   addNote:n=>addDoc(col('notes'),{...n,createdAt:Date.now()}),
   delNote:id=>deleteDoc(ref('notes',id)),
   saveJournal:(date,a,L,x,y)=>{const r=ref('notes',date+'_j_'+a.id);return x.trim()||y.trim()?setDoc(r,{date,cat:'Intelektual',aid:a.id,type:'Jurnal · '+a.title,content:`${L[0]}: ${x}\n${L[1]}: ${y}`,a:x,b:y,createdAt:Date.now()}):deleteDoc(r)},
+  saveDaily:(date,key,label,text)=>{const r=ref('notes',date+'_d_'+key);return text.trim()?setDoc(r,{date,cat:'Harian',type:label,content:text,createdAt:Date.now()}):deleteDoc(r)},
   saveNote:(date,cat,text)=>{const r=ref('notes',date+'_'+cat);return text.trim()?setDoc(r,{date,cat,type:'Belajar · '+TLABEL[cat],content:text,createdAt:Date.now()}):deleteDoc(r)}}
  const db={activities:data.activities||[],checks:data.checks||[],notes:data.notes||[],days:data.days||{},week:data.week||cached(user.uid)||1,weeks:data.weeks||2,loading:!data.activities}
  const toggle=(date,item,title,category)=>{
@@ -77,7 +78,7 @@ export default function App(){
   const goal=TCATS.filter(c=>its.some(a=>a.tcat===c)),hit=goal.filter(c=>its.filter(a=>a.tcat===c).every(a=>dn.has(a.id)))
   return run(()=>{const b=writeBatch(fs);has?b.delete(ref('checks',id)):b.set(ref('checks',id),{date,item,title,category});sets.forEach(([k,v])=>b.set(ref('checks',k),v));dels.forEach(k=>b.delete(ref('checks',k)))
    TCATS.forEach(c=>{const t=date+'_T_'+c,e=db.checks.some(x=>x.id===t);if(hit.includes(c)&&!e)b.set(ref('checks',t),{date,item:'T_'+c,title:'Target '+TLABEL[c],category:'Target'});if(!hit.includes(c)&&e)b.delete(ref('checks',t))})
-   b.set(ref('days',date),tally(date,cur.concat(hit.map(()=>({category:'Target'}))),goal.length));return b.commit()})}
+   b.set(ref('days',date),tally(date,cur.concat(hit.map(()=>({category:'Target'}))),goal.length,{acts:cur.filter(c=>!/^w\d_\d+$|^xo$/.test(c.item)).length,plan:dayItems(db.activities,D,db.week).length}));return b.commit()})}
  const p={db,run,api,toggle,setPage,cat,setCat}
  const Page={Beranda:Home,Jadwal:Schedule,Modul:Modules,Evaluasi:Review}[page]
  const NAV=[['Beranda','🏠'],['Jadwal','🗓️'],['Modul','🧩'],['Evaluasi','📊']],sb='flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[10px] text-slate-400 hover:bg-blue-900/30 md:flex-row md:gap-3 md:px-3 md:text-sm'
