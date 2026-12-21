@@ -46,10 +46,11 @@ export default function App(){
  if(user===undefined)return <p className="p-8">Memuat…</p>
  if(!user)return <Auth/>
  const col=n=>collection(fs,'users',user.uid,n),ref=(n,id)=>doc(fs,'users',user.uid,n,id)
- const run=async f=>{try{await f();setErr('');return true}catch(e){setErr(e.message);return false}}
+ const run=async f=>{try{Promise.resolve(f()).then(()=>setErr(''),e=>setErr(e.message));return true}catch(e){setErr(e.message);return false}}
  const sync=async()=>{try{await disableNetwork(fs);await enableNetwork(fs)}catch{}}
  const api={
   saveAct:(id,row)=>id?updateDoc(ref('activities',id),row):addDoc(col('activities'),row),
+  saveActs:ops=>{const b=writeBatch(fs);ops.forEach(([id,row])=>id?b.update(ref('activities',id),row):b.set(doc(col('activities')),row));return b.commit()},
   delAct:id=>deleteDoc(ref('activities',id)),
   setWeek:w=>setDoc(ref('settings','main'),{week:w},{merge:true}),
   addWeek:(n,from)=>{const b=writeBatch(fs);b.set(ref('settings','main'),{weeks:n},{merge:true});if(from)db.activities.filter(a=>a.week===from).forEach(({id,...a})=>b.set(doc(col('activities')),{...a,week:n}));return b.commit()},
@@ -73,7 +74,7 @@ export default function App(){
  const p={db,run,api,toggle,setPage,cat,setCat}
  const Page={Beranda:Home,Jadwal:Schedule,Modul:Modules,Evaluasi:Review}[page]
  return <div className="mx-auto max-w-5xl p-4 pb-24">
-  <header className="mb-4 flex items-center justify-between"><b className="text-lg text-blue-400">◆ Life Planner</b><span className="flex items-center gap-2"><button className="tab !px-2 text-xs" onClick={sync}>{data.synced?'● Tersinkron':'○ Menyambung…'} ↻</button>{inst&&<button className="btn !py-1" onClick={()=>{inst.prompt();setInst(null)}}>Pasang aplikasi</button>}<button className="tab" onClick={()=>signOut(auth)}>Keluar</button></span></header>
+  <header className="mb-4 flex items-center justify-between"><b className="text-lg text-blue-400">◆ Life Planner</b><span className="flex items-center gap-2"><span className="max-w-[7rem] truncate text-xs text-slate-500">{user.email}</span><button className="tab !px-2 text-xs" onClick={sync}>{data.synced?'● Tersinkron':'○ Menyambung…'} ↻</button>{inst&&<button className="btn !py-1" onClick={()=>{inst.prompt();setInst(null)}}>Pasang aplikasi</button>}<button className="tab" onClick={()=>signOut(auth)}>Keluar</button></span></header>
   <nav className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-blue-900/50 bg-[#080e1e] p-2 md:static md:mb-4 md:justify-start md:gap-2 md:border-0 md:bg-transparent">{['Beranda','Jadwal','Modul','Evaluasi'].map(n=><button key={n} onClick={()=>setPage(n)} className={page===n?'btn':'tab'}>{n}</button>)}</nav>
   {err&&<p className="card mb-3 text-red-300">{err}</p>}
   <Suspense fallback={<p className="p-4">Memuat…</p>}><Page {...p}/></Suspense>

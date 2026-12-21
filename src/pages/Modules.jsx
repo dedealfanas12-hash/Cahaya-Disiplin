@@ -17,7 +17,8 @@ export default function Modules({db,cat,setCat,toggle,api,run}){
  const items=dayItems(db.activities,now,db.week).filter(a=>a.tcat===cat),done=new Set(db.checks.filter(c=>c.date===date).map(c=>c.item))
  const plan=ROTATION.map(([t,c],i)=>[i,t,c]).filter(r=>r[2]===cat),set=(k,v)=>setF({...f,[k]:v}),others=Array.from({length:db.weeks},(_,i)=>i+1).filter(w=>w!==(f&&f.id?f.week:db.week))
  const save=async e=>{e.preventDefault();const {id,ws,orig,any,...r}=f,row={...r,category:r.category||cat};if(any){row.start_time='';row.end_time=''}
-  if(await run(async()=>{if(id){await api.saveAct(id,row);for(const w of ws){const m=db.activities.find(x=>x.week===w&&x.title===orig.title&&x.category===orig.category&&x.day===orig.day&&x.start_time===orig.start_time);await api.saveAct(m?m.id:null,{...row,week:w})}}else{await api.saveAct(null,{...row,week:db.week});for(const w of ws)await api.saveAct(null,{...row,week:w})}}))setF(null)}
+  const ops=[];if(id){ops.push([id,row]);ws.forEach(w=>{const m=db.activities.find(x=>x.week===w&&x.title===orig.title&&x.category===orig.category&&x.day===orig.day&&x.start_time===orig.start_time);ops.push([m?m.id:null,{...row,week:w}])})}else{ops.push([null,{...row,week:db.week}]);ws.forEach(w=>ops.push([null,{...row,week:w}]))}
+  run(()=>api.saveActs(ops));setF(null)}
  return <div className="space-y-4">
   <div className="flex flex-wrap gap-2">{TOP.map(c=><button key={c} className={c===top?'btn':'card'} onClick={()=>{setF(null);setCat(c==='Intelektual'&&top==='Intelektual'?cat:c)}}>{CATS[c]} {c}</button>)}</div>
   {top==='Intelektual'&&<div className="flex flex-wrap gap-2">{SUB.map(c=><button key={c} className={c===cat?'btn':'tab'} onClick={()=>{setF(null);setCat(c)}}>{CATS[c]} {TLABEL[c]}</button>)}</div>}

@@ -6,4 +6,4 @@ const c={apiKey:e.VITE_FIREBASE_API_KEY,authDomain:e.VITE_FIREBASE_AUTH_DOMAIN,p
 export const ok=!!(c.apiKey&&c.projectId)
 const app=ok?initializeApp(c):null
 export const auth=ok?getAuth(app):null
-export const fs=ok?initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()}),experimentalAutoDetectLongPolling:true}):null
+export const fs=ok?initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()}),experimentalForceLongPolling:true}):null
