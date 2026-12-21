@@ -17,6 +17,14 @@ function Diary({db,run,api}){
    {l.map(x=><div key={x.id} className="mt-2 rounded-lg bg-[#070c1a] p-2 text-sm"><div className="flex justify-between text-xs text-blue-300">{x.type}<button onClick={()=>confirm('Hapus catatan ini?')&&run(()=>api.delNote(x.id))}>Hapus</button></div><p className="whitespace-pre-wrap">{x.content}</p></div>)}</details>})}
   {!days.length&&<p className="text-sm text-slate-500">Belum ada catatan.</p>}{days.length>n&&<button className="tab" onClick={()=>setN(n+14)}>Lebih banyak</button>}</div>
 }
+const fmt=d=>new Date(d+'T00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})
+function Hist({db}){
+ const [n,setN]=useState(14),days=[...new Set(db.checks.map(c=>c.date))].sort().reverse()
+ return <div>{days.slice(0,n).map(d=>{const l=db.checks.filter(c=>c.date===d),t=l.filter(c=>c.category==='Target'),a=l.filter(c=>c.category!=='Target');return <details key={d} className="border-t border-slate-800 py-2"><summary className="cursor-pointer text-sm text-blue-300">{fmt(d)} · {a.length} kegiatan · {t.length} target</summary>
+   {t.length>0&&<p className="mt-2 text-xs text-slate-400">Target tercapai: {t.map(x=>x.title.replace('Target ','')).join(', ')}</p>}
+   <div className="mt-1">{a.map(c=><p key={c.id} className="py-0.5 text-sm">✓ {c.title}</p>)}</div></details>})}
+  {!days.length&&<p className="text-sm text-slate-500">Belum ada aktivitas.</p>}{days.length>n&&<button className="tab" onClick={()=>setN(n+14)}>Lebih banyak</button>}</div>
+}
 export default function Review({db,run,api}){
  const [type,setType]=useState('Refleksi'),[text,setText]=useState(''),[per,setPer]=useState('Minggu'),[off,setOff]=useState(0),[limit,setLimit]=useState(30)
  const now=new Date(),y=now.getFullYear(),cut=iso(add(now,-110)),T=d=>{const k=iso(d);return k>=cut?db.checks.filter(c=>c.date===k&&c.category==='Target').length:db.days[k]?.targets||0},G=d=>{const x=db.days[iso(d)];return x?x.goal??8:5},A=d=>{const k=iso(d);return k>=cut?db.checks.filter(c=>c.date===k&&isAct(c)).length:db.days[k]?.acts||0},Pl=d=>db.days[iso(d)]?.plan??dayItems(db.activities,d,db.week).length
@@ -38,6 +46,6 @@ export default function Review({db,run,api}){
    {per==='Hari'&&<div className="mt-3">{dayChecks.map(c=><p key={c.id} className="py-1 text-sm">✓ {c.title}</p>)}{!dayChecks.length&&<p className="text-xs text-slate-500">Rincian kegiatan tersedia untuk 120 hari terakhir.</p>}{db.notes.filter(n=>n.date===iso(range[0])).map(n=><div key={n.id} className="mt-2 rounded-lg bg-[#070c1a] p-2 text-sm"><b className="text-xs text-blue-300">{n.type}</b><p className="whitespace-pre-wrap">{n.content}</p></div>)}</div>}</section>
   <Daily date={iso(now)} db={db} api={api} run={run}/>
   <section className="card md:col-span-2"><h2 className="mb-2 font-bold">Riwayat catatan harian</h2><Diary db={db} run={run} api={api}/></section>
-  <section className="card"><h2 className="mb-2 font-bold">Riwayat aktivitas</h2>{[...db.checks].reverse().slice(0,limit).map(c=><p key={c.id} className="py-1 text-sm"><span className="text-slate-500">{c.date}</span> ✓ {c.title}</p>)}{db.checks.length>limit&&<button className="tab" onClick={()=>setLimit(limit+50)}>Lebih banyak</button>}</section>
+  <section className="card md:col-span-2"><h2 className="mb-2 font-bold">Riwayat aktivitas</h2><Hist db={db}/></section>
  </div>
 }
