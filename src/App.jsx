@@ -80,11 +80,21 @@ export default function App(){
    b.set(ref('days',date),tally(date,cur.concat(hit.map(()=>({category:'Target'}))),goal.length));return b.commit()})}
  const p={db,run,api,toggle,setPage,cat,setCat}
  const Page={Beranda:Home,Jadwal:Schedule,Modul:Modules,Evaluasi:Review}[page]
- return <div className="mx-auto max-w-5xl p-4 pb-24">
-  <header className="mb-4 flex items-center justify-between"><b className="text-lg text-blue-400">◆ Life Planner</b><span className="flex items-center gap-2"><span className="max-w-[7rem] truncate text-xs text-slate-500">{user.email}</span><button className="tab !px-2 text-xs" onClick={check}>{data.synced?'● Tersinkron':'○ Menyambung…'}</button><button className="tab !px-2" title="Muat ulang total" onClick={hard}>↻</button>{inst&&<button className="btn !py-1" onClick={()=>{inst.prompt();setInst(null)}}>Pasang aplikasi</button>}<button className="tab" onClick={()=>signOut(auth)}>Keluar</button></span></header>
-  <nav className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-blue-900/50 bg-[#080e1e] p-2 md:static md:mb-4 md:justify-start md:gap-2 md:border-0 md:bg-transparent">{['Beranda','Jadwal','Modul','Evaluasi'].map(n=><button key={n} onClick={()=>setPage(n)} className={page===n?'btn':'tab'}>{n}</button>)}</nav>
-  {err&&<p className="card mb-3 text-red-300">{err}</p>}
-  {diag&&<div className="card mb-3 space-y-2 text-sm"><div className="whitespace-pre-wrap">{diag}</div><div className="flex gap-2"><button className="btn !py-1" onClick={check}>Tes ulang</button><button className="btn !py-1" onClick={hard}>Muat ulang total</button><button className="tab" onClick={()=>setDiag(null)}>Tutup</button></div></div>}
-  <Suspense fallback={<p className="p-4">Memuat…</p>}><Page {...p}/></Suspense>
+ const NAV=[['Beranda','🏠'],['Jadwal','🗓️'],['Modul','🧩'],['Evaluasi','📊']],sb='flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[10px] text-slate-400 hover:bg-blue-900/30 md:flex-row md:gap-3 md:px-3 md:text-sm'
+ return <div className="min-h-screen">
+  <aside className="fixed inset-y-0 left-0 z-10 flex w-14 flex-col overflow-y-auto border-r border-blue-900/50 bg-[#080e1e] p-1.5 md:w-56 md:p-3">
+   <b className="mb-3 mt-1 text-center text-blue-400 md:text-left md:text-lg">◆<span className="hidden md:inline"> Life Planner</span></b>
+   <nav className="flex flex-col gap-1">{NAV.map(([n,i])=><button key={n} title={n} onClick={()=>setPage(n)} className={'flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[10px] md:flex-row md:gap-3 md:px-3 md:text-sm '+(page===n?'bg-blue-600 font-semibold text-white':'text-slate-400 hover:bg-blue-900/30')}><span className="text-lg">{i}</span><span>{n}</span></button>)}</nav>
+   <div className="mt-auto flex flex-col gap-1 pt-3">
+    <span className="hidden truncate px-3 text-xs text-slate-500 md:block">{user.email}</span>
+    <button className={sb} title="Tes koneksi" onClick={check}><span className="text-lg">{data.synced?'●':'○'}</span><span className="hidden md:inline">{data.synced?'Tersinkron':'Menyambung…'}</span></button>
+    <button className={sb} title="Muat ulang total" onClick={hard}><span className="text-lg">↻</span><span className="hidden md:inline">Muat ulang</span></button>
+    {inst&&<button className={sb} title="Pasang aplikasi" onClick={()=>{inst.prompt();setInst(null)}}><span className="text-lg">⬇</span><span className="hidden md:inline">Pasang aplikasi</span></button>}
+    <button className={sb} title="Keluar" onClick={()=>signOut(auth)}><span className="text-lg">⎋</span><span className="hidden md:inline">Keluar</span></button>
+   </div></aside>
+  <main className="ml-14 max-w-5xl p-3 md:ml-56 md:p-4">
+   {err&&<p className="card mb-3 text-red-300">{err}</p>}
+   {diag&&<div className="card mb-3 space-y-2 text-sm"><div className="whitespace-pre-wrap">{diag}</div><div className="flex flex-wrap gap-2"><button className="btn !py-1" onClick={check}>Tes ulang</button><button className="btn !py-1" onClick={hard}>Muat ulang total</button><button className="tab" onClick={()=>setDiag(null)}>Tutup</button></div></div>}
+   <Suspense fallback={<p className="p-4">Memuat…</p>}><Page {...p}/></Suspense></main>
  </div>
 }
