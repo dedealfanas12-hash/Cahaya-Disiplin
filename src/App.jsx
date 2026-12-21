@@ -13,7 +13,7 @@ const keep=(u,w)=>{try{localStorage.setItem('week_'+u,w)}catch{}}
 
 export default function App(){
  const [user,setUser]=useState(),[data,setData]=useState({}),[page,setPage]=useState('Beranda'),[cat,setCat]=useState('Spiritual'),[err,setErr]=useState('')
- const boot=useRef(0),fill=useRef(0),[inst,setInst]=useState(null)
+ const boot=useRef(0),fill=useRef(0),[inst,setInst]=useState(null),[diag,setDiag]=useState(null),chk=useRef(null)
  useEffect(()=>ok?onAuthStateChanged(auth,u=>{setUser(u);if(!u){setData({});boot.current=fill.current=0}}):undefined,[])
  useEffect(()=>{
   if(!user)return
@@ -42,12 +42,19 @@ export default function App(){
  },[user,data.checks,data.days,data.synced])
  useEffect(()=>{const f=e=>{e.preventDefault();setInst(e)},g=()=>setInst(null);addEventListener('beforeinstallprompt',f);addEventListener('appinstalled',g);return()=>{removeEventListener('beforeinstallprompt',f);removeEventListener('appinstalled',g)}},[])
  useEffect(()=>{if(!fs)return;const f=()=>{if(document.visibilityState==='visible')enableNetwork(fs).catch(()=>{})};document.addEventListener('visibilitychange',f);addEventListener('online',f);return()=>{document.removeEventListener('visibilitychange',f);removeEventListener('online',f)}},[])
+ useEffect(()=>{if(!user||data.synced)return;const t=setTimeout(()=>chk.current&&chk.current(),10000);return()=>clearTimeout(t)},[user,data.synced])
  if(!ok)return <p className="p-8">Isi file .env (lihat README), lalu jalankan ulang.</p>
  if(user===undefined)return <p className="p-8">Memuat…</p>
  if(!user)return <Auth/>
  const col=n=>collection(fs,'users',user.uid,n),ref=(n,id)=>doc(fs,'users',user.uid,n,id)
  const run=async f=>{try{Promise.resolve(f()).then(()=>setErr(''),e=>setErr(e.message));return true}catch(e){setErr(e.message);return false}}
- const sync=async()=>{try{await disableNetwork(fs);await enableNetwork(fs)}catch{}}
+ const hard=async()=>{try{const r=await navigator.serviceWorker?.getRegistrations();await Promise.all((r||[]).map(x=>x.unregister()));await Promise.all((await caches.keys()).map(x=>caches.delete(x)))}catch{}location.reload()}
+ const check=async()=>{const pid=import.meta.env.VITE_FIREBASE_PROJECT_ID;setDiag('Memeriksa koneksi…\nProject: '+pid);let m
+  try{const r=await fetch(`https://firestore.googleapis.com/v1/projects/${pid}/databases/(default)/documents/users/${user.uid}/settings/main`,{headers:{Authorization:'Bearer '+await user.getIdToken()}});const j=await r.json().catch(()=>({})),t=j.error?.message||''
+   m=r.ok?'✅ Server Firestore terjangkau dan data akun ditemukan.':r.status===404&&/database/i.test(t)?'❌ Database Firestore belum dibuat dengan ID (default). Buat di Firebase → Firestore Database → Create database.':r.status===404?'✅ Server terjangkau (dokumen pengaturan belum ada).':r.status===403&&/not been used|disabled/i.test(t)?'❌ Cloud Firestore belum aktif untuk project ini. Buat database di Firebase → Firestore Database.':r.status===403?'❌ Rules menolak akses. Tempel aturan dari panduan di tab Rules lalu klik Publish.':`❌ HTTP ${r.status}: ${t.slice(0,160)}`
+  }catch{m='❌ Perangkat ini tidak bisa menjangkau firestore.googleapis.com. Kemungkinan diblokir jaringan, VPN, DNS, antivirus, atau pemblokir iklan. Coba ganti jaringan (WiFi ↔ data seluler) dan matikan VPN.'}
+  setDiag(m+'\nProject: '+pid+'\nAkun: '+user.email+' (…'+user.uid.slice(-6)+')')}
+ chk.current=check
  const api={
   saveAct:(id,row)=>id?updateDoc(ref('activities',id),row):addDoc(col('activities'),row),
   saveActs:ops=>{const b=writeBatch(fs);ops.forEach(([id,row])=>id?b.update(ref('activities',id),row):b.set(doc(col('activities')),row));return b.commit()},
@@ -74,9 +81,10 @@ export default function App(){
  const p={db,run,api,toggle,setPage,cat,setCat}
  const Page={Beranda:Home,Jadwal:Schedule,Modul:Modules,Evaluasi:Review}[page]
  return <div className="mx-auto max-w-5xl p-4 pb-24">
-  <header className="mb-4 flex items-center justify-between"><b className="text-lg text-blue-400">◆ Life Planner</b><span className="flex items-center gap-2"><span className="max-w-[7rem] truncate text-xs text-slate-500">{user.email}</span><button className="tab !px-2 text-xs" onClick={sync}>{data.synced?'● Tersinkron':'○ Menyambung…'} ↻</button>{inst&&<button className="btn !py-1" onClick={()=>{inst.prompt();setInst(null)}}>Pasang aplikasi</button>}<button className="tab" onClick={()=>signOut(auth)}>Keluar</button></span></header>
+  <header className="mb-4 flex items-center justify-between"><b className="text-lg text-blue-400">◆ Life Planner</b><span className="flex items-center gap-2"><span className="max-w-[7rem] truncate text-xs text-slate-500">{user.email}</span><button className="tab !px-2 text-xs" onClick={check}>{data.synced?'● Tersinkron':'○ Menyambung…'}</button><button className="tab !px-2" title="Muat ulang total" onClick={hard}>↻</button>{inst&&<button className="btn !py-1" onClick={()=>{inst.prompt();setInst(null)}}>Pasang aplikasi</button>}<button className="tab" onClick={()=>signOut(auth)}>Keluar</button></span></header>
   <nav className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-blue-900/50 bg-[#080e1e] p-2 md:static md:mb-4 md:justify-start md:gap-2 md:border-0 md:bg-transparent">{['Beranda','Jadwal','Modul','Evaluasi'].map(n=><button key={n} onClick={()=>setPage(n)} className={page===n?'btn':'tab'}>{n}</button>)}</nav>
   {err&&<p className="card mb-3 text-red-300">{err}</p>}
+  {diag&&<div className="card mb-3 space-y-2 text-sm"><div className="whitespace-pre-wrap">{diag}</div><div className="flex gap-2"><button className="btn !py-1" onClick={check}>Tes ulang</button><button className="btn !py-1" onClick={hard}>Muat ulang total</button><button className="tab" onClick={()=>setDiag(null)}>Tutup</button></div></div>}
   <Suspense fallback={<p className="p-4">Memuat…</p>}><Page {...p}/></Suspense>
  </div>
 }
