@@ -2,7 +2,7 @@ import {useEffect,useRef,useState,lazy,Suspense} from 'react'
 import {onAuthStateChanged,signOut} from 'firebase/auth'
 import {collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,addDoc,writeBatch,getDocs,query,where,enableNetwork,disableNetwork} from 'firebase/firestore'
 import {auth,fs,ok} from './firebase'
-import {iso,add,SEED,weekOf,tally,itemsOf,TCATS,TLABEL,WORKOUT,dayIdx,dayItems} from './lib'
+import {iso,add,SEED,weekOf,tally,itemsOf,TCATS,TLABEL,WORKOUT,dayIdx,dayItems,applySubs} from './lib'
 import Auth from './pages/Auth'
 import Home from './pages/Home'
 const Schedule=lazy(()=>import('./pages/Schedule'))
@@ -25,7 +25,7 @@ export default function App(){
    onSnapshot(collection(fs,...base,'days'),s=>setData(d=>({...d,days:Object.fromEntries(s.docs.map(x=>[x.id,x.data()]))})),bad),
    onSnapshot(doc(fs,...base,'settings','main'),{includeMetadataChanges:true},s=>{
     const v=s.data()||{},w=v.week||(v.anchor?weekOf(new Date(),v.anchor):1)
-    keep(user.uid,w);setData(d=>({...d,week:w,weeks:v.weeks||2,synced:!s.metadata.fromCache}))
+    keep(user.uid,w);setData(d=>({...d,week:w,weeks:v.weeks||2,subs:v.subs,synced:!s.metadata.fromCache}))
     if(s.metadata.fromCache)return
     if(!v.week)setDoc(s.ref,{week:w},{merge:true})
     if(!v.seeded&&!boot.current){boot.current=1
@@ -65,9 +65,10 @@ export default function App(){
   addNote:n=>addDoc(col('notes'),{...n,createdAt:Date.now()}),
   delNote:id=>deleteDoc(ref('notes',id)),
   saveJournal:(date,a,L,x,y)=>{const r=ref('notes',date+'_j_'+a.id);return x.trim()||y.trim()?setDoc(r,{date,cat:'Intelektual',aid:a.id,type:'Jurnal · '+a.title,content:`${L[0]}: ${x}\n${L[1]}: ${y}`,a:x,b:y,createdAt:Date.now()}):deleteDoc(r)},
+  saveSubs:(list,removed)=>{const b=writeBatch(fs);b.set(ref('settings','main'),{subs:list},{merge:true});if(removed.length)db.activities.filter(a=>removed.includes(a.category)).forEach(a=>b.update(ref('activities',a.id),{category:list[0].id}));return b.commit()},
   saveDaily:(date,key,label,text)=>{const r=ref('notes',date+'_d_'+key);return text.trim()?setDoc(r,{date,cat:'Harian',type:label,content:text,createdAt:Date.now()}):deleteDoc(r)},
   saveNote:(date,cat,text)=>{const r=ref('notes',date+'_'+cat);return text.trim()?setDoc(r,{date,cat,type:'Belajar · '+TLABEL[cat],content:text,createdAt:Date.now()}):deleteDoc(r)}}
- const db={activities:data.activities||[],checks:data.checks||[],notes:data.notes||[],days:data.days||{},week:data.week||cached(user.uid)||1,weeks:data.weeks||2,loading:!data.activities}
+ const db={activities:data.activities||[],checks:data.checks||[],notes:data.notes||[],days:data.days||{},week:data.week||cached(user.uid)||1,weeks:data.weeks||2,loading:!data.activities};applySubs(data.subs)
  const toggle=(date,item,title,category)=>{
   const id=date+'_'+item,has=db.checks.some(c=>c.id===id),D=new Date(date+'T00:00')
   let cur=db.checks.filter(c=>c.date===date&&c.id!==id&&c.category!=='Target').concat(has?[]:[{item,category}])

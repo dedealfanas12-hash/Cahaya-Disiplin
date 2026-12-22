@@ -28,6 +28,11 @@ export const TIPS=['Minum air sebelum, selama, dan setelah latihan','Gunakan pak
 export const tally=(date,l,goal,x)=>({date,goal:goal??8,...x,total:l.length,targets:l.filter(c=>c.category==='Target').length,byCat:l.reduce((m,c)=>(m[c.category]=(m[c.category]||0)+1,m),{})})
 export const TCATS=['Spiritual','Kesehatan','Intelektual','AI & Teknologi','Finansial']
 export const TLABEL={Spiritual:'Spiritual',Kesehatan:'Kesehatan',Intelektual:'Membaca & Bahasa','AI & Teknologi':'AI & Teknologi',Finansial:'Finansial'}
-export const dayItems=(acts,d,w)=>forDay(acts,d,w).map(a=>/rotasi/i.test(a.title)?{...a,raw:a.title,tcat:ROTATION[dayIdx(d)][1],title:'Belajar: '+ROTATION[dayIdx(d)][0]}:{...a,raw:a.title,tcat:a.category})
+export const dayItems=(acts,d,w)=>forDay(acts,d,w).map(a=>/rotasi/i.test(a.title)?{...a,raw:a.title,tcat:(r=>TCATS.includes(r)?r:TCATS[2])(ROTATION[dayIdx(d)][1]),title:'Belajar: '+ROTATION[dayIdx(d)][0]}:{...a,raw:a.title,tcat:a.category})
 export const itemsOf=(a,d,w)=>dayItems(a,d,w).filter(x=>TCATS.includes(x.tcat))
 export const tm=a=>a.start_time?(a.end_time?`${a.start_time}–${a.end_time}`:a.start_time):'Kapan saja'
+export const SUBS=[{id:'AI & Teknologi',name:'AI & Teknologi',icon:'🤖'},{id:'Finansial',name:'Finansial',icon:'📈'},{id:'Intelektual',name:'Membaca & Bahasa',icon:'📚'}]
+const DEF=SUBS.map(x=>({...x}))
+export const applySubs=v=>{const s=v&&v.length?v:DEF;SUBS.length=0;SUBS.push(...s);TCATS.length=0;TCATS.push('Spiritual','Kesehatan',...s.map(x=>x.id))
+ Object.keys(TLABEL).forEach(k=>delete TLABEL[k]);Object.keys(CATS).forEach(k=>delete CATS[k])
+ Object.assign(TLABEL,{Spiritual:'Spiritual',Kesehatan:'Kesehatan'});Object.assign(CATS,{Spiritual:'🕌',Kesehatan:'💪'});s.forEach(x=>{TLABEL[x.id]=x.name;CATS[x.id]=x.icon||'📘'});CATS.Kerja='💼';CATS.Rutinitas='🏠'}

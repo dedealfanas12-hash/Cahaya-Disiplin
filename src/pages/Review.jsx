@@ -1,5 +1,5 @@
 import {useState,useEffect} from 'react'
-import {CATS,DAYS,iso,add,monday,dayItems} from '../lib'
+import {CATS,TLABEL,DAYS,iso,add,monday,dayItems} from '../lib'
 import {Bar} from './ui'
 const isAct=c=>c.category!=='Target'&&!/^w\d_\d+$|^xo$/.test(c.item),pct=(a,b)=>(b?Math.round(a/b*100):0)+'%'
 const MON=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'],span=(a,b)=>{const r=[];for(let d=a;d<=b;d=add(d,1))r.push(d);return r}
@@ -42,7 +42,7 @@ export default function Review({db,run,api}){
    <div className="mb-3 flex items-center justify-between"><button className="tab" onClick={()=>setOff(off-1)}>←</button><span className="flex flex-col items-center gap-1"><b>{title}</b>{per==='Hari'&&<input type="date" className="inp !w-auto" max={iso(now)} value={iso(range[0])} onChange={e=>e.target.value&&setOff(Math.round((new Date(e.target.value+'T00:00')-new Date(iso(now)+'T00:00'))/864e5))}/>}</span><button className="tab" disabled={off>=0} onClick={()=>setOff(off+1)}>→</button></div>
    <div className="grid grid-cols-4 text-center">{[['Streak',streak+' hr'],['Target',pct(tot,of)],['Jadwal',pct(an,pn)],['Hari tuntas',`${full}/${act}`]].map(([a,b])=><div key={a}><b className="text-xl text-blue-400">{b}</b><p className="text-xs">{a}</p></div>)}</div></section>
   <section className="card"><h2 className="mb-2 font-bold">Target & jadwal per {per==='Hari'?'hari':per==='Tahun'?'bulan':'hari'}</h2>{per==='Hari'?<><Bar label="Target harian" n={T(range[0])} of={G(range[0])}/><Bar label="Jadwal hari ini" n={A(range[0])} of={Pl(range[0])}/></>:rows.map(([l,n,o,a,p])=><div key={l} className="mb-3 border-b border-slate-800/60 pb-2"><p className="mb-1 text-xs font-semibold text-slate-300">{l}</p><Bar label="Target" n={n} of={o}/><Bar label="Jadwal" n={a} of={p}/></div>)}</section>
-  <section className="card"><h2 className="mb-2 font-bold">Selesai per kategori</h2>{Object.keys(CATS).map(c=><p key={c} className="flex justify-between text-sm"><span>{CATS[c]} {c}</span><b>{cat(c)}</b></p>)}
+  <section className="card"><h2 className="mb-2 font-bold">Selesai per kategori</h2>{Object.keys(CATS).map(c=><p key={c} className="flex justify-between text-sm"><span>{CATS[c]} {TLABEL[c]||c}</span><b>{cat(c)}</b></p>)}
    {per==='Hari'&&<div className="mt-3">{dayChecks.map(c=><p key={c.id} className="py-1 text-sm">✓ {c.title}</p>)}{!dayChecks.length&&<p className="text-xs text-slate-500">Rincian kegiatan tersedia untuk 120 hari terakhir.</p>}{db.notes.filter(n=>n.date===iso(range[0])).map(n=><div key={n.id} className="mt-2 rounded-lg bg-[#070c1a] p-2 text-sm"><b className="text-xs text-blue-300">{n.type}</b><p className="whitespace-pre-wrap">{n.content}</p></div>)}</div>}</section>
   <Daily date={iso(now)} db={db} api={api} run={run}/>
   <section className="card md:col-span-2"><h2 className="mb-2 font-bold">Riwayat catatan harian</h2><Diary db={db} run={run} api={api}/></section>
