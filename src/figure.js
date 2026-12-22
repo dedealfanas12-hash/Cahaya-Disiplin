@@ -39,3 +39,18 @@ export const skel=v=>{const[t,a,f,p1,q1,p2,q2,a2,f2,ft,sb]=v,r=x=>x*Math.PI/180,
  const arm=(A,F)=>{const E=jt(S,A,18);return[E,jt(E,F,16)]},leg=(P,Q)=>{const K=jt(H,P,30),A_=jt(K,Q,30),k=d(Q+90-ft);return[K,A_,[A_[0]+k[0]*10,A_[1]+k[1]*10]]}
  return{H,S,Hd,u,sb,arms:[arm(a,f),arm(a2,f2)],legs:[leg(p1,q1),leg(p2,q2)]}}
 export const pose=(fr,ms,now)=>{const n=fr.length;if(n===1)return fr[0];const ph=(now%ms)/ms;if(n===2){const k=(1-Math.cos(2*Math.PI*ph))/2;return fr[0].map((x,i)=>x+(fr[1][i]-x)*k)}const s=ph*(n-1),i=Math.min(Math.floor(s),n-2),k=s-i;return fr[i].map((x,j)=>x+(fr[i+1][j]-x)*k)}
+const fillF=v=>{const[lean=0,aR=0,fR=aR,aL=aR,fL=fR,pR=0,qR=pR,pL=pR,qL=qR,kt=1,ks=1,lift=0]=v;return[lean,aR,fR,aL,fL,pR,qR,pL,qL,kt,ks,lift]}
+const F=(k,ms,fr,df)=>{MOVES[k].f={ms,fr:fr.map(fillF)};MOVES[k].df=df}
+F('squat',3000,[[0,10,10],[0,10,10,10,10,16,0,16,0,.55]],0)
+F('jumping jack (low impact)',1800,[[0],[0,165,165,165,165,20,20,20,20]],1)
+F('step touch',1600,[[0,20,50,-5,15,25,25,0,0],[0,-5,15,20,50,0,0,25,25]],1)
+F('lateral shuffle',1200,[[-10,40,70,40,70,35,20,15,10,.65],[10,40,70,40,70,15,10,35,20,.65]],1)
+F('skater step',1400,[[15,-30,10,60,100,10,5,-25,-10,.8],[-15,60,100,-30,10,-25,-10,10,5,.8]],1)
+F('shoulder mobility',2400,[[0],[0,170,170]],0)
+F('butterfly stretch',1,[[0,15,25,15,25,70,-90,70,-90]],1)
+F('peregangan',2600,[[-14,194,194,166,166],[14,166,166,194,194]],1)
+F('calf raise',1800,[[0,5,5],[0,5,5,5,5,0,0,0,0,1,1,9]],1)
+export const skelF=v=>{const[lean,aR,fR,aL,fL,pR,qR,pL,qL,kt,ks,lift]=v,r=x=>x*Math.PI/180,jt=(P,A,L,g)=>[P[0]+g*Math.sin(r(A))*L,P[1]+Math.cos(r(A))*L]
+ const u=[Math.sin(r(lean)),-Math.cos(r(lean))],n=[Math.cos(r(lean)),Math.sin(r(lean))],H=[0,0],S=[u[0]*36,u[1]*36],Hd=[S[0]+u[0]*12,S[1]+u[1]*12]
+ const arm=(g,a,f)=>{const sh=[S[0]+g*n[0]*11,S[1]+g*n[1]*11],E=jt(sh,a,18,g);return[sh,E,jt(E,f,16,g)]},leg=(g,p,q)=>{const h=[g*6,0],K=jt(h,p,30*kt,g);return[h,K,jt(K,q,30*ks,g)]}
+ return{H,S,Hd,lift,arms:[arm(1,aR,fR),arm(-1,aL,fL)],legs:[leg(1,pR,qR),leg(-1,pL,qL)]}}
