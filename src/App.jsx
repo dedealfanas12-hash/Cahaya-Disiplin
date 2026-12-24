@@ -8,6 +8,7 @@ import Home from './pages/Home'
 const Schedule=lazy(()=>import('./pages/Schedule'))
 const Modules=lazy(()=>import('./pages/Modules'))
 const Review=lazy(()=>import('./pages/Review'))
+const Settings=lazy(()=>import('./pages/Settings'))
 const cached=u=>{try{return +localStorage.getItem('week_'+u)||null}catch{return null}}
 const keep=(u,w)=>{try{localStorage.setItem('week_'+u,w)}catch{}}
 
@@ -65,6 +66,8 @@ export default function App(){
   addNote:n=>addDoc(col('notes'),{...n,createdAt:Date.now()}),
   delNote:id=>deleteDoc(ref('notes',id)),
   saveJournal:(date,a,L,x,y)=>{const r=ref('notes',date+'_j_'+a.id);return x.trim()||y.trim()?setDoc(r,{date,cat:'Intelektual',aid:a.id,type:'Jurnal · '+a.title,content:`${L[0]}: ${x}\n${L[1]}: ${y}`,a:x,b:y,createdAt:Date.now()}):deleteDoc(r)},
+  exportAll:async()=>{const g=async n=>(await getDocs(col(n))).docs.map(d=>({id:d.id,...d.data()}));const [activities,checks,notes,days,settings]=await Promise.all(['activities','checks','notes','days','settings'].map(g));return{app:'life-planner',version:1,exportedAt:new Date().toISOString(),email:user.email,data:{activities,checks,notes,days,settings}}},
+  importAll:async o=>{if(o?.app!=='life-planner'||!o.data)throw new Error('File ini bukan cadangan Life Planner.');let n=0,c=0,b=writeBatch(fs);for(const k of ['activities','checks','notes','days','settings'])for(const {id,...v} of o.data[k]||[]){b.set(ref(k,id),v);n++;if(++c>=400){await b.commit();b=writeBatch(fs);c=0}}if(c)await b.commit();return n},
   saveSubs:(list,removed)=>{const b=writeBatch(fs);b.set(ref('settings','main'),{subs:list},{merge:true});if(removed.length)db.activities.filter(a=>removed.includes(a.category)).forEach(a=>b.update(ref('activities',a.id),{category:list[0].id}));return b.commit()},
   saveDaily:(date,key,label,text)=>{const r=ref('notes',date+'_d_'+key);return text.trim()?setDoc(r,{date,cat:'Harian',type:label,content:text,createdAt:Date.now()}):deleteDoc(r)},
   saveNote:(date,cat,text)=>{const r=ref('notes',date+'_'+cat);return text.trim()?setDoc(r,{date,cat,type:'Belajar · '+TLABEL[cat],content:text,createdAt:Date.now()}):deleteDoc(r)}}
@@ -80,13 +83,13 @@ export default function App(){
   return run(()=>{const b=writeBatch(fs);has?b.delete(ref('checks',id)):b.set(ref('checks',id),{date,item,title,category});sets.forEach(([k,v])=>b.set(ref('checks',k),v));dels.forEach(k=>b.delete(ref('checks',k)))
    TCATS.forEach(c=>{const t=date+'_T_'+c,e=db.checks.some(x=>x.id===t);if(hit.includes(c)&&!e)b.set(ref('checks',t),{date,item:'T_'+c,title:'Target '+TLABEL[c],category:'Target'});if(!hit.includes(c)&&e)b.delete(ref('checks',t))})
    b.set(ref('days',date),tally(date,cur.concat(hit.map(()=>({category:'Target'}))),goal.length,{acts:cur.filter(c=>!/^w\d_\d+$|^xo$/.test(c.item)).length,plan:dayItems(db.activities,D,db.week).length}));return b.commit()})}
- const p={db,run,api,toggle,setPage,cat,setCat}
- const Page={Beranda:Home,Jadwal:Schedule,Modul:Modules,Evaluasi:Review}[page]
- const NAV=[['Beranda','🏠'],['Jadwal','🗓️'],['Modul','🧩'],['Evaluasi','📊']],sb='flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[10px] text-slate-400 hover:bg-blue-900/30 md:flex-row md:gap-3 md:px-3 md:text-sm'
+ const p={user,db,run,api,toggle,setPage,cat,setCat}
+ const Page={Beranda:Home,Jadwal:Schedule,Modul:Modules,Evaluasi:Review,Pengaturan:Settings}[page]
+ const NAV=[['Beranda','🏠'],['Jadwal','🗓️'],['Modul','🧩'],['Evaluasi','📊'],['Pengaturan','⚙️']],sb='flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[10px] text-slate-400 hover:bg-blue-900/30 md:flex-row md:gap-3 md:px-3 md:text-sm'
  return <div className="min-h-screen">
   <aside className="fixed inset-y-0 left-0 z-10 flex w-14 flex-col overflow-y-auto border-r border-blue-900/50 bg-[#080e1e] p-1.5 md:w-56 md:p-3">
    <b className="mb-3 mt-1 text-center text-blue-400 md:text-left md:text-lg">◆<span className="hidden md:inline"> Life Planner</span></b>
-   <nav className="flex flex-col gap-1">{NAV.map(([n,i])=><button key={n} title={n} onClick={()=>setPage(n)} className={'flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[10px] md:flex-row md:gap-3 md:px-3 md:text-sm '+(page===n?'bg-blue-600 font-semibold text-white':'text-slate-400 hover:bg-blue-900/30')}><span className="text-lg">{i}</span><span>{n}</span></button>)}</nav>
+   <nav className="flex flex-col gap-1">{NAV.map(([n,i])=><button key={n} title={n} onClick={()=>setPage(n)} className={'flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[10px] md:flex-row md:gap-3 md:px-3 md:text-sm '+(page===n?'bg-blue-600 font-semibold text-white':'text-slate-400 hover:bg-blue-900/30')}><span className="text-lg">{i}</span><span className="md:hidden">{n==='Pengaturan'?'Atur':n}</span><span className="hidden md:inline">{n}</span></button>)}</nav>
    <div className="mt-auto flex flex-col gap-1 pt-3">
     <span className="hidden truncate px-3 text-xs text-slate-500 md:block">{user.email}</span>
     <button className={sb} title="Tes koneksi" onClick={check}><span className="text-lg">{data.synced?'●':'○'}</span><span className="hidden md:inline">{data.synced?'Tersinkron':'Menyambung…'}</span></button>
