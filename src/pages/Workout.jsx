@@ -28,13 +28,13 @@ function Fig({name,view}){
 }
 function Guide({d,note,items,cur,setCur,toggle,date,today,done,db,api,run}){
  const T=db.timer||{},[ph,setPh]=useState('idle'),[on,setOn]=useState(false),[left,setLeft]=useState(0),[setNo,setSetNo]=useState(1)
- const [rest,setRest]=useState(T.rest??30),[voice,setVoice]=useState(T.voice!==false),[dur,setDur]=useState(T.dur||{}),[sets,setSets]=useState(T.sets||{}),[vw,setVw]=useState(null),[vurl,setVurl]=useState(''),[verr,setVerr]=useState(''),[loc,setLoc]=useState(null),[rv,setRv]=useState(0),[addOpen,setAddOpen]=useState(false),[tab,setTab]=useState('y'),adv=useRef(false),wl=useRef(null)
+ const [rest,setRest]=useState(T.rest??30),[voice,setVoice]=useState(T.voice!==false),[dur,setDur]=useState(T.dur||{}),[sets,setSets]=useState(T.sets||{}),[vw,setVw]=useState(null),[vurl,setVurl]=useState(''),[verr,setVerr]=useState(''),[loc,setLoc]=useState(null),[rv,setRv]=useState(0),[addOpen,setAddOpen]=useState(false),[tab,setTab]=useState(''),adv=useRef(false),wl=useRef(null)
  useEffect(()=>{if(db.timer){setRest(db.timer.rest??30);setVoice(db.timer.voice!==false);setDur(db.timer.dur||{});setSets(db.timer.sets||{})}},[JSON.stringify(db.timer)])
  const save=o=>run(()=>api.setTimer({rest,voice,dur,sets,...o}))
  const n=items.length,c=Math.min(cur,n-1),S=sets[d]||+((/(\d+)(?:\s*[–-]\s*\d+)?\s*(?:set|putaran)/i.exec(note)||[])[1])||1
  const D=i=>dur[`${d}_${i}`]||num(items[i][1])||40,name=items[c][0],last=c>=n-1,shown=ph==='rest'?(last?0:c+1):c,sn=items[shown][0]
  const say=t=>{try{if(!voice)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='id-ID';speechSynthesis.speak(u)}catch{}}
- useEffect(()=>{setVw(null);setVurl('');setVerr('');setAddOpen(false)},[shown])
+ useEffect(()=>{setVw(null);setVurl('');setVerr('');setAddOpen(false);setTab('')},[shown])
  useEffect(()=>{let u;getFile(slug(sn)).then(x=>{if(x){u=URL.createObjectURL(x);setLoc({u,v:x.type.startsWith('video')})}else setLoc(null)}).catch(()=>setLoc(null));return()=>u&&URL.revokeObjectURL(u)},[sn,rv])
  useEffect(()=>{if(adv.current){adv.current=false;return}setPh('idle');setOn(false);setSetNo(1)},[cur])
  useEffect(()=>{if(ph==='idle'||!on)return;const id=setInterval(()=>setLeft(l=>l-1),1000);return()=>clearInterval(id)},[ph,on])
@@ -48,8 +48,8 @@ function Guide({d,note,items,cur,setCur,toggle,date,today,done,db,api,run}){
   else go(last?0:c+1)},[left,ph])
  const main=()=>{if(ph==='idle'){setSetNo(1);setPh('work');setLeft(D(c));setOn(true);say('Mulai '+name)}else setOn(!on)}
  const mm=MOVES[sn.toLowerCase()],view=vw||(mm&&mm.df?'f':'s'),info=INFO[sn.toLowerCase()],vid=db.videos&&db.videos[slug(sn)],yt='https://www.youtube.com/results?search_query='+encodeURIComponent(sn+' cara melakukan gerakan olahraga')
- const sv=()=>{const id=ytId(vurl);if(!id){setVerr('Tautan YouTube tidak dikenali.');return}run(()=>api.setVideo(slug(sn),id));setVurl('');setVerr('');setAddOpen(false)}
- const up=async e=>{const x=e.target.files[0];e.target.value='';if(!x)return;if(x.size>150*1024*1024){setVerr('File terlalu besar (maksimal 150 MB).');return}try{await putFile(slug(sn),x);setRv(v=>v+1);setAddOpen(false);setVerr('')}catch{setVerr('Gagal menyimpan file di perangkat ini.')}}
+ const sv=()=>{const id=ytId(vurl);if(!id){setVerr('Tautan YouTube tidak dikenali.');return}run(()=>api.setVideo(slug(sn),id));setVurl('');setVerr('');setAddOpen(false);setTab('')}
+ const up=async e=>{const x=e.target.files[0];e.target.value='';if(!x)return;if(x.size>150*1024*1024){setVerr('File terlalu besar (maksimal 150 MB).');return}try{await putFile(slug(sn),x);setRv(v=>v+1);setAddOpen(false);setTab('');setVerr('')}catch{setVerr('Gagal menyimpan file di perangkat ini.')}}
  const del=async()=>{try{await delFile(slug(sn))}catch{}setRv(v=>v+1);if(vid)run(()=>api.setVideo(slug(sn),''))}
  return <>
   <section className="card"><div className="flex flex-wrap items-start gap-4"><div className="w-full max-w-[15rem]"><Fig name={sn} view={view}/><p className="mt-1 text-center text-xs text-slate-400">{(view==='f'&&mm?.f?mm.f:mm)?.fr.length===1?'Gerakan ditahan (diam)':'Peragaan gerakan'}{mm?.f?(view==='f'?' · tampak depan':' · tampak samping'):''}</p>{mm?.f&&<button className="tab mt-1 w-full" onClick={()=>setVw(view==='f'?'s':'f')}>🔄 {view==='f'?'Tampak samping':'Tampak depan'}</button>}</div>
@@ -64,14 +64,12 @@ function Guide({d,note,items,cur,setCur,toggle,date,today,done,db,api,run}){
   <section className="card"><h3 className="mb-2 font-bold">Cara melakukan · {sn}</h3><div className="flex flex-wrap gap-3">
    {d!==6&&<img src={`${import.meta.env.BASE_URL}ex/${d}_${shown}.webp`} alt={sn} className="h-40 w-auto rounded-lg"/>}
    <div className="min-w-[14rem] flex-1 space-y-2 text-sm">{info?<><p><b className="text-blue-300">Otot: </b>{info[0]}</p><p><b className="text-blue-300">Cara: </b>{info[1]}</p><p><b className="text-blue-300">Tips: </b>{info[2]}</p></>:<p className="text-slate-400">Lakukan dengan ritme nyaman dan napas teratur.</p>}</div></div></section>
-  <section className="card"><div className="flex items-center justify-between gap-2"><h3 className="font-bold">🎬 Video · {sn}</h3><div className="flex gap-1">{loc||vid?<><button className="tab" onClick={()=>setAddOpen(!addOpen)}>Ganti</button><button className="tab" onClick={del}>Hapus</button></>:<button className="tab" onClick={()=>setAddOpen(!addOpen)}>＋ Tambah video</button>}</div></div>
+  <section className="card"><div className="flex items-center justify-between gap-2"><h3 className="font-bold">🎬 Video · {sn}</h3>{(loc||vid)&&<div className="flex gap-1"><button className="tab" onClick={()=>{setAddOpen(!addOpen);setTab('')}}>Ganti</button><button className="tab" onClick={del}>Hapus</button></div>}</div>
    {loc&&<div className="mt-2">{loc.v?<video src={loc.u} controls playsInline className="w-full max-w-xl rounded-xl"/>:<img src={loc.u} alt={sn} className="max-h-72 rounded-xl"/>}<p className="mt-1 text-xs text-slate-500">File dari perangkat ini (tidak ikut ke perangkat lain).</p></div>}
    {!loc&&vid&&<div className="mt-2 aspect-video w-full max-w-xl overflow-hidden rounded-xl"><iframe className="h-full w-full" src={`https://www.youtube-nocookie.com/embed/${vid}?rel=0`} title={sn} allow="encrypted-media; picture-in-picture" allowFullScreen/></div>}
-   {!loc&&!vid&&!addOpen&&<p className="mt-1 text-xs text-slate-500">Belum ada video.</p>}
-   {addOpen&&<div className="mt-3 space-y-3 rounded-xl bg-[#070c1a] p-3"><div className="flex gap-2"><button className={tab==='y'?'btn !py-1':'tab'} onClick={()=>setTab('y')}>Dari YouTube</button><button className={tab==='u'?'btn !py-1':'tab'} onClick={()=>setTab('u')}>Upload file</button></div>
-    {tab==='y'?<div className="flex flex-wrap gap-2"><input className="inp !w-auto min-w-[12rem] flex-1" placeholder="Tempel tautan YouTube" value={vurl} onChange={e=>setVurl(e.target.value)}/><button className="btn" onClick={sv}>Simpan</button><a className="tab" target="_blank" rel="noreferrer" href={yt}>🔎 Cari di YouTube</a></div>
-    :<label className="block text-xs text-slate-400">Pilih video atau GIF dari perangkat (maksimal 150 MB). File tersimpan di perangkat ini saja.<input type="file" accept="video/*,image/*" className="inp mt-1" onChange={up}/></label>}
-    {verr&&<p className="text-xs text-red-300">{verr}</p>}</div>}</section></>
+   {(!(loc||vid)||addOpen)&&<div className="mt-3"><div className="flex flex-wrap gap-2"><label className="btn cursor-pointer">📁 Tambah dari file<input type="file" accept="video/*,image/*" className="hidden" onChange={up}/></label><button className="btn" onClick={()=>setTab(tab==='y'?'':'y')}>▶ Tambah dari YouTube</button></div>
+    {tab==='y'&&<div className="mt-2 flex flex-wrap gap-2"><input className="inp !w-auto min-w-[12rem] flex-1" placeholder="Tempel tautan YouTube" value={vurl} onChange={e=>setVurl(e.target.value)}/><button className="btn" onClick={sv}>Simpan</button><a className="tab" target="_blank" rel="noreferrer" href={yt}>🔎 Cari di YouTube</a></div>}
+    <p className="mt-2 text-xs text-slate-500">File disimpan di perangkat ini saja (maks. 150 MB). Tautan YouTube tersinkron ke semua perangkat.</p>{verr&&<p className="mt-1 text-xs text-red-300">{verr}</p>}</div>}</section></>
 }
 function Extra({db,date,toggle}){
  const [t,setT]=useState(''),xo=db.checks.find(c=>c.date===date&&c.item==='xo')
