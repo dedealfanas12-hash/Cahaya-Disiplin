@@ -40,7 +40,7 @@ export default function Modules({db,cat,setCat,toggle,api,run}){
     <button className="p-2" aria-label="Edit" onClick={()=>setF({id:a.id,title:a.raw,start_time:a.start_time,end_time:a.end_time,day:a.day,category:a.category,week:a.week,any:!a.start_time,ws:[],orig:{title:a.raw,category:a.category,day:a.day,start_time:a.start_time}})}>✏️</button>
     <button className="p-2" aria-label="Hapus" onClick={()=>confirm('Hapus '+a.title+'?')&&run(()=>api.delAct(a.id))}>🗑️</button></div>)}
    {!items.length&&<p className="text-sm text-slate-500">Tidak ada kegiatan {TLABEL[cat]} hari ini.</p>}</section>
-  {cat==='Kesehatan'&&<Workout db={db} toggle={toggle}/>}
+  {cat==='Kesehatan'&&<Workout db={db} toggle={toggle} api={api} run={run}/>}
   {plan.length>0&&<section className="card"><h2 className="mb-2 font-bold">Rotasi belajar</h2>{plan.map(([i,t])=><p key={i} className={'border-b border-slate-800 py-2 text-sm '+(i===dayIdx(now)?'font-bold text-blue-400':'')}>{DAYS[i]} — {t}</p>)}</section>}
   {cat==='Intelektual'?items.map(a=><Journal key={a.id} date={date} a={a} saved={db.notes.find(n=>n.id===date+'_j_'+a.id)} api={api} run={run}/>):<Note key={cat} date={date} cat={cat} saved={db.notes.find(n=>n.id===date+'_'+cat)} api={api} run={run}/>}
  </div>
