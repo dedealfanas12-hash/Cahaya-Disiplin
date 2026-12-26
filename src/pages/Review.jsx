@@ -1,7 +1,9 @@
 import {useState,useEffect} from 'react'
 import {TCATS,CATS,TLABEL,DAYS,iso,add,monday,dayItems} from '../lib'
 import {Bar} from './ui'
+import {toDocx,toPdf} from '../exporter'
 const isAct=c=>c.category!=='Target'&&!/^w\d_\d+$|^xo$/.test(c.item),pct=(a,b)=>(b?Math.round(a/b*100):0)+'%'
+const TF={Semua:()=>true,Refleksi:t=>t==='Refleksi',Ide:t=>t==='Ide',Evaluasi:t=>t.startsWith('Evaluasi'),Jurnal:t=>t.startsWith('Jurnal'),'Catatan modul':t=>t.startsWith('Belajar')}
 const MON=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'],span=(a,b)=>{const r=[];for(let d=a;d<=b;d=add(d,1))r.push(d);return r}
 const F=[['r','Refleksi'],['i','Ide'],['e','Evaluasi']]
 function Daily({date,db,api,run}){
@@ -11,9 +13,9 @@ function Daily({date,db,api,run}){
   {F.map(([k,l])=><label key={k} className="mb-2 block text-xs text-slate-400">{l}<textarea className="inp mt-1" rows="3" value={v[k]} onChange={e=>setV({...v,[k]:e.target.value})}/></label>)}
   <button className="btn" onClick={()=>F.forEach(([k,l])=>run(()=>api.saveDaily(date,k,l,v[k])))}>Simpan catatan hari ini</button></section>
 }
-function Diary({db,run,api}){
- const [n,setN]=useState(14),days=[...new Set(db.notes.map(x=>x.date))].sort().reverse()
- return <div>{days.slice(0,n).map(d=>{const l=db.notes.filter(x=>x.date===d).sort((a,b)=>a.type.localeCompare(b.type));return <details key={d} className="border-t border-slate-800 py-2"><summary className="cursor-pointer text-sm text-blue-300">{new Date(d+'T00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · {l.length} catatan</summary>
+function Diary({notes,open,run,api}){
+ const [n,setN]=useState(14),days=[...new Set(notes.map(x=>x.date))].sort().reverse()
+ return <div>{days.slice(0,n).map(d=>{const l=notes.filter(x=>x.date===d).sort((a,b)=>a.type.localeCompare(b.type));return <details key={d} open={open||undefined} className="border-t border-slate-800 py-2"><summary className="cursor-pointer text-sm text-blue-300">{new Date(d+'T00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · {l.length} catatan</summary>
    {l.map(x=><div key={x.id} className="mt-2 rounded-lg bg-[#070c1a] p-2 text-sm"><div className="flex justify-between text-xs text-blue-300">{x.type}<button onClick={()=>confirm('Hapus catatan ini?')&&run(()=>api.delNote(x.id))}>Hapus</button></div><p className="whitespace-pre-wrap">{x.content}</p></div>)}</details>})}
   {!days.length&&<p className="text-sm text-slate-500">Belum ada catatan.</p>}{days.length>n&&<button className="tab" onClick={()=>setN(n+14)}>Lebih banyak</button>}</div>
 }
@@ -39,7 +41,7 @@ function Cal({y,m,T,G,now,onPick}){
   {cells.map((d,i)=>d?<button key={i} disabled={d>now} onClick={()=>onPick(d)} className={'aspect-square rounded-md '+cl(d)+(iso(d)===iso(now)?' ring-1 ring-white':'')}>{d.getDate()}</button>:<span key={i}/>)}</div>
 }
 export default function Review({db,run,api}){
- const [type,setType]=useState('Refleksi'),[text,setText]=useState(''),[per,setPer]=useState('Minggu'),[off,setOff]=useState(0),[limit,setLimit]=useState(30),[cm,setCm]=useState(0)
+ const [type,setType]=useState('Refleksi'),[text,setText]=useState(''),[per,setPer]=useState('Minggu'),[off,setOff]=useState(0),[limit,setLimit]=useState(30),[cm,setCm]=useState(0),[q,setQ]=useState(''),[tp,setTp]=useState('Semua'),[df,setDf]=useState(''),[dt,setDt]=useState(''),[em,setEm]=useState('')
  const now=new Date(),y=now.getFullYear(),cut=iso(add(now,-110)),T=d=>{const k=iso(d);return k>=cut?db.checks.filter(c=>c.date===k&&c.category==='Target').length:db.days[k]?.targets||0},G=d=>{const x=db.days[iso(d)];return x?x.goal??8:5},A=d=>{const k=iso(d);return k>=cut?db.checks.filter(c=>c.date===k&&isAct(c)).length:db.days[k]?.acts||0},Pl=d=>db.days[iso(d)]?.plan??dayItems(db.activities,d,db.week).length
  const ws=add(monday(now),off*7),ms=new Date(y,now.getMonth()+off,1)
  const range=per==='Hari'?[add(now,off)]:per==='Minggu'?span(ws,add(ws,6)):per==='Bulan'?span(ms,new Date(ms.getFullYear(),ms.getMonth()+1,0)):span(new Date(y+off,0,1),new Date(y+off,11,31))
@@ -57,6 +59,8 @@ export default function Review({db,run,api}){
  const bi=W1.pc.reduce((b,v,i)=>v!==null&&(b<0||v>W1.pc[b])?i:b,-1),wi=W1.pc.reduce((b,v,i)=>v!==null&&(b<0||v<W1.pc[b])?i:b,-1)
  const advice=W1.tp<50?'Coba kurangi jumlah kegiatan atau pindahkan ke waktu yang lebih longgar.':W1.tp>=80?'Ritme sangat baik, pertahankan.':'Sedikit lagi. Beri perhatian pada kategori yang paling jarang dikerjakan.'
  const cmo=new Date(now.getFullYear(),now.getMonth()+cm,1)
+ const fn=db.notes.filter(n=>TF[tp](n.type||'')&&(!q.trim()||((n.content||'')+' '+(n.type||'')+' '+n.date).toLowerCase().includes(q.trim().toLowerCase()))&&(!df||n.date>=df)&&(!dt||n.date<=dt))
+ const exp=async k=>{const sub=`${fn.length} catatan${q.trim()?` · kata kunci “${q.trim()}”`:''}${tp!=='Semua'?` · jenis ${tp}`:''}${df||dt?` · ${df||'…'} s/d ${dt||'…'}`:''} · diekspor ${iso(now)}`;setEm('Memproses…');try{if(k==='docx'){await toDocx(fn,sub);setEm('✅ File DOCX diunduh.')}else setEm(toPdf(fn,sub)?'Jendela cetak dibuka: pilih “Simpan sebagai PDF”.':'Popup diblokir. Izinkan popup lalu coba lagi.')}catch(e){setEm('❌ '+e.message)}}
  const save=async e=>{e.preventDefault();if(await run(()=>api.addNote({type,content:text,date:iso(now)})))setText('')}
  return <div className="grid gap-4 md:grid-cols-2">
   <section className="card md:col-span-2"><div className="mb-3 flex flex-wrap gap-2">{['Hari','Minggu','Bulan','Tahun'].map(p=><button key={p} className={p===per?'btn':'tab'} onClick={()=>{setPer(p);setOff(0)}}>{p}</button>)}</div>
@@ -75,7 +79,11 @@ export default function Review({db,run,api}){
   <section className="card"><h2 className="mb-2 font-bold">Selesai per kategori</h2>{Object.keys(CATS).map(c=><p key={c} className="flex justify-between text-sm"><span>{CATS[c]} {TLABEL[c]||c}</span><b>{cat(c)}</b></p>)}
    {per==='Hari'&&<div className="mt-3">{dayChecks.map(c=><p key={c.id} className="py-1 text-sm">✓ {c.title}</p>)}{!dayChecks.length&&<p className="text-xs text-slate-500">Rincian kegiatan tersedia untuk 120 hari terakhir.</p>}{db.notes.filter(n=>n.date===iso(range[0])).map(n=><div key={n.id} className="mt-2 rounded-lg bg-[#070c1a] p-2 text-sm"><b className="text-xs text-blue-300">{n.type}</b><p className="whitespace-pre-wrap">{n.content}</p></div>)}</div>}</section>
   <Daily date={iso(now)} db={db} api={api} run={run}/>
-  <section className="card md:col-span-2"><h2 className="mb-2 font-bold">Riwayat catatan harian</h2><Diary db={db} run={run} api={api}/></section>
+  <section className="card md:col-span-2"><h2 className="mb-2 font-bold">Riwayat catatan harian</h2>
+   <div className="mb-3 grid gap-2 md:grid-cols-4"><input className="inp md:col-span-2" placeholder="🔎 Cari kata di catatan dan jurnal…" value={q} onChange={e=>setQ(e.target.value)}/><select className="inp" value={tp} onChange={e=>setTp(e.target.value)}>{Object.keys(TF).map(k=><option key={k}>{k}</option>)}</select>
+    <div className="flex gap-1"><input type="date" className="inp" title="Dari tanggal" value={df} onChange={e=>setDf(e.target.value)}/><input type="date" className="inp" title="Sampai tanggal" value={dt} onChange={e=>setDt(e.target.value)}/></div></div>
+   <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-slate-400"><span>{fn.length} catatan ditemukan</span><button className="tab" disabled={!fn.length} onClick={()=>exp('docx')}>⬇ DOCX</button><button className="tab" disabled={!fn.length} onClick={()=>exp('pdf')}>🖨 PDF</button>{(q||df||dt||tp!=='Semua')&&<button className="tab" onClick={()=>{setQ('');setTp('Semua');setDf('');setDt('')}}>Reset filter</button>}{em&&<span className="text-blue-300">{em}</span>}</div>
+   <Diary notes={fn} open={!!q.trim()} run={run} api={api}/></section>
   <section className="card md:col-span-2"><h2 className="mb-2 font-bold">Riwayat aktivitas</h2><Hist db={db}/></section>
  </div>
 }
