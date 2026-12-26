@@ -26,7 +26,7 @@ export default function App(){
    onSnapshot(collection(fs,...base,'days'),s=>setData(d=>({...d,days:Object.fromEntries(s.docs.map(x=>[x.id,x.data()]))})),bad),
    onSnapshot(doc(fs,...base,'settings','main'),{includeMetadataChanges:true},s=>{
     const v=s.data()||{},w=v.week||(v.anchor?weekOf(new Date(),v.anchor):1)
-    keep(user.uid,w);setData(d=>({...d,week:w,weeks:v.weeks||2,subs:v.subs,videos:v.videos,timer:v.timer,synced:!s.metadata.fromCache}))
+    keep(user.uid,w);setData(d=>({...d,week:w,weeks:v.weeks||2,subs:v.subs,videos:v.videos,timer:v.timer,program:v.program,synced:!s.metadata.fromCache}))
     if(s.metadata.fromCache)return
     if(!v.week)setDoc(s.ref,{week:w},{merge:true})
     if(!v.seeded&&!boot.current){boot.current=1
@@ -68,12 +68,13 @@ export default function App(){
   saveJournal:(date,a,L,x,y)=>{const r=ref('notes',date+'_j_'+a.id);return x.trim()||y.trim()?setDoc(r,{date,cat:'Intelektual',aid:a.id,type:'Jurnal · '+a.title,content:`${L[0]}: ${x}\n${L[1]}: ${y}`,a:x,b:y,createdAt:Date.now()}):deleteDoc(r)},
   exportAll:async()=>{const g=async n=>(await getDocs(col(n))).docs.map(d=>({id:d.id,...d.data()}));const [activities,checks,notes,days,settings]=await Promise.all(['activities','checks','notes','days','settings'].map(g));return{app:'life-planner',version:1,exportedAt:new Date().toISOString(),email:user.email,data:{activities,checks,notes,days,settings}}},
   importAll:async o=>{if(o?.app!=='life-planner'||!o.data)throw new Error('File ini bukan cadangan Life Planner.');let n=0,c=0,b=writeBatch(fs);for(const k of ['activities','checks','notes','days','settings'])for(const {id,...v} of o.data[k]||[]){b.set(ref(k,id),v);n++;if(++c>=400){await b.commit();b=writeBatch(fs);c=0}}if(c)await b.commit();return n},
+  setProgram:s=>setDoc(ref('settings','main'),{program:{start:s}},{merge:true}),
   setTimer:t=>setDoc(ref('settings','main'),{timer:t},{merge:true}),
   setVideo:(k,id)=>setDoc(ref('settings','main'),{videos:{[k]:id}},{merge:true}),
   saveSubs:(list,removed)=>{const b=writeBatch(fs);b.set(ref('settings','main'),{subs:list},{merge:true});if(removed.length)db.activities.filter(a=>removed.includes(a.category)).forEach(a=>b.update(ref('activities',a.id),{category:list[0].id}));return b.commit()},
   saveDaily:(date,key,label,text)=>{const r=ref('notes',date+'_d_'+key);return text.trim()?setDoc(r,{date,cat:'Harian',type:label,content:text,createdAt:Date.now()}):deleteDoc(r)},
   saveNote:(date,cat,text)=>{const r=ref('notes',date+'_'+cat);return text.trim()?setDoc(r,{date,cat,type:'Belajar · '+TLABEL[cat],content:text,createdAt:Date.now()}):deleteDoc(r)}}
- const db={activities:data.activities||[],checks:data.checks||[],notes:data.notes||[],days:data.days||{},week:data.week||cached(user.uid)||1,weeks:data.weeks||2,videos:data.videos||{},timer:data.timer,loading:!data.activities};applySubs(data.subs)
+ const db={activities:data.activities||[],checks:data.checks||[],notes:data.notes||[],days:data.days||{},week:data.week||cached(user.uid)||1,weeks:data.weeks||2,videos:data.videos||{},timer:data.timer,program:data.program,loading:!data.activities};applySubs(data.subs)
  const toggle=(date,item,title,category)=>{
   const id=date+'_'+item,has=db.checks.some(c=>c.id===id),D=new Date(date+'T00:00')
   let cur=db.checks.filter(c=>c.date===date&&c.id!==id&&c.category!=='Target').concat(has?[]:[{item,category}])

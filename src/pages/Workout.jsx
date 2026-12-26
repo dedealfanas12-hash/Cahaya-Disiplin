@@ -1,5 +1,5 @@
 import {useState,useEffect,useRef} from 'react'
-import {DAYS,WORKOUT,PROGRAM,TIPS,iso,dayIdx} from '../lib'
+import {DAYS,WORKOUT,TIPS,PHASES,progInfo,add,iso,dayIdx} from '../lib'
 import {MOVES,skel,skelF,pose} from '../figure'
 import {INFO} from '../penjelasan'
 import {putFile,getFile,delFile} from '../media'
@@ -26,12 +26,12 @@ function Fig({name,view}){
   <circle cx={ox} cy={oy} r="6" fill={SO}/>{leg(s.legs[0],1)}{arm(s.arms[0],1)}<circle cx={hx} cy={hy} r="8" fill={SK}/><circle cx={hx+eye} cy={hy-1} r="1.3" fill="#0b1224"/>
   {m.w&&wr.map((p,i)=><rect key={i} x={p[0]-4} y={p[1]-3} width="8" height="6" rx="1" fill="#fbbf24"/>)}</svg>
 }
-function Guide({d,note,items,cur,setCur,toggle,date,today,done,db,api,run}){
+function Guide({d,ps,note,items,cur,setCur,toggle,date,today,done,db,api,run}){
  const T=db.timer||{},[ph,setPh]=useState('idle'),[on,setOn]=useState(false),[left,setLeft]=useState(0),[setNo,setSetNo]=useState(1)
  const [rest,setRest]=useState(T.rest??30),[voice,setVoice]=useState(T.voice!==false),[dur,setDur]=useState(T.dur||{}),[sets,setSets]=useState(T.sets||{}),[vw,setVw]=useState(null),[vurl,setVurl]=useState(''),[verr,setVerr]=useState(''),[loc,setLoc]=useState(null),[rv,setRv]=useState(0),[addOpen,setAddOpen]=useState(false),[tab,setTab]=useState(''),adv=useRef(false),wl=useRef(null)
  useEffect(()=>{if(db.timer){setRest(db.timer.rest??30);setVoice(db.timer.voice!==false);setDur(db.timer.dur||{});setSets(db.timer.sets||{})}},[JSON.stringify(db.timer)])
  const save=o=>run(()=>api.setTimer({rest,voice,dur,sets,...o}))
- const n=items.length,c=Math.min(cur,n-1),S=sets[d]||+((/(\d+)(?:\s*[–-]\s*\d+)?\s*(?:set|putaran)/i.exec(note)||[])[1])||1
+ const n=items.length,c=Math.min(cur,n-1),S=sets[d]||(ps&&/set|putaran/i.test(note)?ps:0)||+((/(\d+)(?:\s*[–-]\s*\d+)?\s*(?:set|putaran)/i.exec(note)||[])[1])||1
  const D=i=>dur[`${d}_${i}`]||num(items[i][1])||40,name=items[c][0],last=c>=n-1,shown=ph==='rest'?(last?0:c+1):c,sn=items[shown][0]
  const say=t=>{try{if(!voice)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='id-ID';speechSynthesis.speak(u)}catch{}}
  useEffect(()=>{setVw(null);setVurl('');setVerr('');setAddOpen(false);setTab('')},[shown])
@@ -71,6 +71,19 @@ function Guide({d,note,items,cur,setCur,toggle,date,today,done,db,api,run}){
     {tab==='y'&&<div className="mt-2 flex flex-wrap gap-2"><input className="inp !w-auto min-w-[12rem] flex-1" placeholder="Tempel tautan YouTube" value={vurl} onChange={e=>setVurl(e.target.value)}/><button className="btn" onClick={sv}>Simpan</button><a className="tab" target="_blank" rel="noreferrer" href={yt}>🔎 Cari di YouTube</a></div>}
     <p className="mt-2 text-xs text-slate-500">File disimpan di perangkat ini saja (maks. 150 MB). Tautan YouTube tersinkron ke semua perangkat.</p>{verr&&<p className="mt-1 text-xs text-red-300">{verr}</p>}</div>}</section></>
 }
+function Program({db,api,run}){
+ const st=(db.program&&db.program.start)||'',inf=progInfo(st),td=iso(new Date()),[dt,setDt]=useState(td),[edit,setEdit]=useState(false),saved=(db.notes.find(n=>n.id===td+'_d_p')||{}).content||'',[ev,setEv]=useState(saved)
+ useEffect(()=>setEv(saved),[saved])
+ let t=0,g=0,act=0,full=0;if(st&&inf&&!inf.wait){const end=Math.min(30,inf.day);for(let k=0;k<end;k++){const x=db.days[iso(add(new Date(st+'T00:00'),k))],a=x?x.targets||0:0,b=x?x.goal??8:5;t+=a;g+=b;if(a>0)act++;if(b>0&&a>=b)full++}}
+ const start=x=>{run(()=>api.setProgram(x));setEdit(false)}
+ return <div className="card"><h3 className="mb-2 font-bold">Program 30 hari</h3>
+  {!st||edit?<div className="space-y-2 text-sm"><p className="text-xs text-slate-400">Pilih tanggal mulai. Aplikasi akan menampilkan hari ke berapa, fase, dan saran jumlah set. Jumlah set di pemandu latihan ikut menyesuaikan.</p><div className="flex flex-wrap gap-2"><input type="date" className="inp !w-auto" value={dt} onChange={e=>setDt(e.target.value)}/><button className="btn" onClick={()=>dt&&start(dt)}>{st?'Simpan tanggal':'Mulai program'}</button>{edit&&<button className="tab" onClick={()=>setEdit(false)}>Batal</button>}</div></div>
+  :<>{inf.wait?<p className="text-sm">Program dimulai pada {st} ({1-inf.day} hari lagi).</p>:inf.done?<p className="text-sm font-semibold text-emerald-300">Program 30 hari selesai 🎉</p>:<><Bar label={`Hari ke-${inf.day} dari 30 · ${inf.ph[3]}`} n={inf.day} of={30}/><p className="mt-1 text-sm">Saran hari ini: <b className="text-blue-300">{inf.ph[2]} set</b>. {inf.ph[4]}</p></>}
+   <div className="mt-3">{PHASES.map(p=><p key={p[0]} className={'flex justify-between gap-3 border-b border-slate-800 py-1 text-sm '+(!inf.done&&inf.ph===p?'font-bold text-blue-400':'')}><span>{p[0]===p[1]?`Hari ${p[0]}`:`Hari ${p[0]}–${p[1]}`}</span><span className="text-right">{p[3]}</span></p>)}</div>
+   {!inf.wait&&<div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs"><div><b className="text-lg text-blue-400">{act}</b><br/>hari aktif</div><div><b className="text-lg text-blue-400">{full}</b><br/>hari tuntas</div><div><b className="text-lg text-blue-400">{g?Math.round(t/g*100):0}%</b><br/>capaian target</div></div>}
+   {!inf.wait&&(inf.done||inf.day>=29)&&<label className="mt-3 block text-xs text-slate-400">Catatan evaluasi hasil<textarea className="inp mt-1" rows="3" value={ev} onChange={e=>setEv(e.target.value)} placeholder="Apa yang berubah? Apa yang ingin diperbaiki?"/><button className="btn mt-2" onClick={()=>run(()=>api.saveDaily(td,'p','Evaluasi program 30 hari',ev))}>Simpan evaluasi</button></label>}
+   <div className="mt-3 flex flex-wrap gap-2"><button className="tab" onClick={()=>{setDt(st);setEdit(true)}}>Ubah tanggal mulai</button><button className="tab" onClick={()=>confirm('Hapus pengaturan program?')&&start('')}>{inf.done?'Mulai ulang':'Reset'}</button></div></>}</div>
+}
 function Extra({db,date,toggle}){
  const [t,setT]=useState(''),xo=db.checks.find(c=>c.date===date&&c.item==='xo')
  return <div className="mt-3 border-t border-slate-800 pt-3 text-sm"><p className="mb-2 text-xs text-slate-400">Selesaikan semua latihan di atas, atau isi olahraga lain: kegiatan "Olahraga" di jadwal otomatis tercentang.</p>
@@ -84,12 +97,12 @@ export default function Workout({db,toggle,api,run}){
   <section className="card"><div className="flex flex-wrap gap-2">{DAYS.map((x,i)=><button key={x} onClick={()=>{setD(i);setCur(0)}} className={i===d?'btn':'tab'}>{x}{i===t?' •':''}</button>)}</div>
    <h2 className="mt-3 text-lg font-bold text-blue-300">{DAYS[d]} – {w.title}</h2>
    <p className="text-xs text-slate-400">±45 menit (05.30–06.15) · {w.note}</p>{d===6&&<img src={`${import.meta.env.BASE_URL}ex/6_b.webp`} alt="Istirahat" className="mt-3 w-full max-w-xs rounded-xl"/>}</section>
-  <Guide key={d} d={d} note={w.note} db={db} api={api} run={run} items={w.items} cur={cur} setCur={setCur} toggle={toggle} date={date} today={d===t} done={done}/>
+  <Guide key={d} d={d} ps={(pi=>pi&&pi.ph&&!pi.wait&&!pi.done?pi.ph[2]:0)(progInfo(db.program&&db.program.start))} note={w.note} db={db} api={api} run={run} items={w.items} cur={cur} setCur={setCur} toggle={toggle} date={date} today={d===t} done={done}/>
   <section className="card">{d===t&&<Bar label="Latihan hari ini" n={w.items.filter((_,i)=>done.has(key(i))).length} of={w.items.length}/>}
    {w.items.map(([n,dose],i)=>{const body=<span className="flex items-center gap-3">{pic(i)}<span><b>{i+1}. {n}</b> — {dose}</span></span>
     return <div key={i} className="flex items-center"><div className="min-w-0 flex-1">{d===t?<Check on={done.has(key(i))} onClick={()=>toggle(date,key(i),`${DAYS[d]}: ${n}`,'Kesehatan')}>{body}</Check>:<div className="border-b border-slate-800 py-2 text-sm">{body}</div>}</div>
      <button className={'tab !px-2 '+(i===cur?'!text-blue-300':'')} title="Pilih untuk dipandu" onClick={()=>setCur(i)}>▶</button></div>})}
    {d!==t&&<p className="mt-2 text-xs text-slate-500">Centang tersedia saat Anda membuka hari ini ({DAYS[t]}).</p>}{d===t&&<Extra db={db} date={date} toggle={toggle}/>}</section>
-  <section className="grid gap-3 md:grid-cols-2"><div className="card"><h3 className="mb-2 font-bold">Program progresif 30 hari</h3>{PROGRAM.map(([a,b])=><p key={a} className="flex justify-between gap-3 border-b border-slate-800 py-1 text-sm"><b className="text-blue-300">{a}</b><span className="text-right">{b}</span></p>)}</div>
+  <section className="grid gap-3 md:grid-cols-2"><Program db={db} api={api} run={run}/>
    <div className="card"><h3 className="mb-2 font-bold">Tips penting</h3>{TIPS.map(x=><p key={x} className="py-1 text-sm">✔ {x}</p>)}</div></section></div>
 }
